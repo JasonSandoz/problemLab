@@ -18,6 +18,7 @@
     "test:contract": "vitest run tests/contract",
     "test:e2e": "playwright test",
     "check:boundaries": "depcruise --config .dependency-cruiser.cjs --output-type err app src instrumentation.ts instrumentation-node.ts reference-agent tests stories scripts",
+    "check:contrast": "node --experimental-strip-types scripts/check-contrast.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d --wait && node scripts/minio-bucket-init.mjs",
@@ -27,6 +28,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "3.1179.0",
     "@aws-sdk/s3-request-presigner": "3.1179.0",
+    "@tailwindcss/postcss": "4.3.5",
     "drizzle-orm": "0.45.4",
     "next": "16.4.6",
     "pg": "8.23.1",
@@ -34,6 +36,7 @@
     "react-dom": "19.3.1",
     "redis": "6.4.0",
     "server-only": "0.0.1",
+    "tailwindcss": "4.3.5",
     "zod": "4.6.7"
   },
   "devDependencies": {

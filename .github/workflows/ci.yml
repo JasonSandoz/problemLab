@@ -43,6 +43,8 @@ jobs:
         run: pnpm typecheck
       - name: Boundaries
         run: pnpm check:boundaries
+      - name: Contrast
+        run: pnpm check:contrast
 
   unit:
     name: unit
