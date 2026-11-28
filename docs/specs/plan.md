@@ -134,20 +134,20 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Depends: IMP-007.c, IMP-007.d
   - Done when: header snapshot tests (T-46) and axe on the shell pass. Includes `forbidden.tsx`, `(marketing)/status` and the `/unsubscribe` page shell per file_structure §1 (AMD-0022).
 - [ ] **IMP-009.a** · M · Audit module.
-  - Specs: DATABASE §15 (`audit_log`), §1 (RLS); BR-42; ARCHITECTURE §10; T-54
+  - Specs: DATABASE §15 (`audit_log`), §1 (RLS); BR-42; ARCHITECTURE §10; T-54; AMD-0029 (audit allowlist)
   - Files: `src/modules/audit/**`, `db/migrations/`
   - Depends: IMP-004
-  - Done when: `audit_log` is partitioned monthly (current + next 2); the app role has INSERT/SELECT only; T-54 is green.
+  - Done when: `audit_log` is partitioned monthly (current + next 2); the app role has INSERT/SELECT only; T-54 is green; T-57 is green for the AMD-0029 audit/events edges (`audit` may only `import type` from another domain module's public `index.ts`; value imports fail the rule; runtime contracts in `src/contracts`).
 - [ ] **IMP-009.b** · L · Outbox (`domain_events`) writer in the tx helper, `outbox-relay` cron, consumer runtime with event-id idempotency, queue and cron routes. `[OQ-1: Vercel Queues]` for production delivery; the local queue stands in.
   - Specs: ARCHITECTURE §7.1–§7.3; DATABASE §14; ADR-107; API-302, API-303; AMD-0029 (events allowlist)
   - Files: `src/platform/events/`, `src/modules/events/**`, `app/api/queues/[topic]/[consumer]/route.ts`, `app/api/cron/[job]/route.ts`
   - Depends: IMP-004, IMP-006.a, IMP-009.a
   - Done when: the T-14 framework part is green (duplicate delivery is idempotent); cron routes reject a missing `CRON_SECRET`; T-57 is green for the AMD-0029 events edge (`events` may only `import type` from another domain module's public `index.ts`; value imports fail the rule; runtime contracts in `src/contracts`).
-- [ ] **IMP-010.a** · M · Platform-admin data: feature flags (30 s cached reader), settings (A-31 defaults, BR-45 quotas), license allowlist, categories, seed framework.
-  - Specs: DATABASE §15, §20; A-19, A-31, A-39; ENVIRONMENT §5; T-28
+- [ ] **IMP-010** · M · Platform-admin data: feature flags (30 s cached reader), settings (A-31 defaults, BR-45 quotas), license allowlist, categories, seed framework. Reserved-handle seed lives in IMP-013 (AMD-0004).
+  - Specs: DATABASE §15, §20; A-19, A-31, A-39; ENVIRONMENT §5; T-28; AMD-0004, AMD-0005
   - Files: `src/modules/platform-admin/**`, `src/platform/flags/`, `db/seed/`
   - Depends: IMP-009.b
-  - Done when: seeds load and the T-28 reader part is green; the flag seed equals ENVIRONMENT §5 (8 flags, all off; AMD-0015); the `bounties` table migration exists with no write path while the flag is off (AMD-0005).
+  - Done when: seeds load and the T-28 reader part is green; the flag seed equals ENVIRONMENT §5 (8 flags, all off; AMD-0015); the `bounties` table migration exists with no write path while the flag is off (AMD-0005). Reserved handles are not seeded here.
 - [ ] **IMP-011.a** · M · Server Action wrapper: zod parse from `src/contracts`, ActorContext type, Result envelope, WEB rate-class hook, audit helper, revalidation.
   - Specs: ARCHITECTURE §5, §6.1; API_SPECIFICATION §5 (preamble), §8 (WEB); SECURITY §8; AMD-0029 (application ActorContext allowlist)
   - Files: `src/platform/actions/`, `src/platform/auth/` (ActorContext), `src/contracts/actions/`
@@ -175,18 +175,12 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Depends: IMP-012.a
   - Done when: US-002 AC1–AC3 tests pass; T-33 (magic link via Mailpit) is green.
   - Rules: links are single-use and expire after 15 min; no account enumeration; limits are 5 per 15 min per email and 20 per hour per IP.
-- [ ] **IMP-013** · M · Handles namespace, onboarding, `completeOnboarding`.
-  - Specs: US-003, A-29, A-31, API-201, PG-03, FL-01, T-08
-  - Files: `src/modules/identity/**` (handles), `app/(auth)/onboarding/`
-  - Depends: IMP-012.a
-  - Done when: US-003 AC1–AC4 tests pass and T-08 is green.
-  - Scope: `handles` table, regex and reserved check; `completeOnboarding` claims the handle and sets `users.handle` + `onboarded_at` in one tx; onboarding gate = `proxy.ts` redirect + Server Action wrapper returning `onboarding_required` (ADR-123).
-- [ ] **IMP-010.b** · S · **↻ Reordered (after IMP-013).** Seed reserved handles.
-  - Specs: DATABASE §3 (handles), §20; A-31
-  - Files: `db/seed/`
-  - Depends: IMP-013
-  - Done when: reserved handles are rejected at onboarding (T-08).
-  - Why moved: IMP-010 seeds reserved handles, but the `handles` table is identity-owned and created in IMP-013. Confirmed (AMD-0004).
+- [ ] **IMP-013** · M · Handles namespace, reserved-handle seed, onboarding, `completeOnboarding`.
+  - Specs: US-003, A-29, A-31, API-201, PG-03, FL-01, T-08, DATABASE §3 (handles), §20; AMD-0004
+  - Files: `src/modules/identity/**` (handles), `app/(auth)/onboarding/`, `db/seed/`
+  - Depends: IMP-012.a, IMP-010 (seed framework)
+  - Done when: US-003 AC1–AC4 tests pass and T-08 is green; the reserved-handle seed is loaded after the `handles` migration, and reserved handles are rejected at onboarding.
+  - Scope: `handles` table, regex and reserved check; reserved-handle seed after the `handles` migration (AMD-0004); `completeOnboarding` claims the handle and sets `users.handle` + `onboarded_at` in one tx; onboarding gate = `proxy.ts` redirect + Server Action wrapper returning `onboarding_required` (ADR-123).
 - [ ] **IMP-014.a** · M · Public profile `/u/[handle]` and `updateProfile`.
   - Specs: US-004, FR-01.4, PG-24, API-202, BR-52
   - Files: `app/(app)/u/[handle]/`, `src/modules/identity/**`
@@ -214,7 +208,7 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
 - [ ] **IMP-017.a** · M · Problems schema and repositories.
   - Specs: F-02, F-04, F-05, DATABASE §4
   - Files: `src/modules/problems/infrastructure/`, `db/migrations/`
-  - Depends: IMP-010.a, **IMP-012.a** (↻ added: `problems.owner_user_id → users`; confirmed AMD-0019)
+  - Depends: IMP-010, **IMP-012.a** (↻ added: `problems.owner_user_id → users`; confirmed AMD-0019)
   - Done when: the migration is reviewed with a rollback note; repository integration tests pass.
   - Tables: problems, problem_versions, success_criteria, evaluators, problem_roles, problem_state_transitions.
 - [ ] **IMP-017.b** · M · Problems domain: lifecycle state machine, evaluator config validation, version immutability, policy functions.
@@ -236,7 +230,7 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
 - [ ] **IMP-019** · L · Publish, visibility, admission, restricted-category hook.
   - Specs: API-212, API-213, API-214, US-013, US-016, US-017, US-018, BR-04, BR-05, BR-10, D-10, D-11, A-18, A-22, A-37, T-28, T-51
   - Files: `src/modules/problems/**`, `src/modules/moderation/**` (restricted check, read via index)
-  - Depends: IMP-018.a, IMP-010.a
+  - Depends: IMP-018.a, IMP-010
   - Done when: US-013 AC1–AC2, US-016 AC1–AC2, US-017 AC1 and US-018 AC1–AC2 tests pass; T-28 and T-51 are green; the `problem.published` event is written. Delivery of the follower notification is verified in IMP-051.a.
   - Rules: public/unlisted only; `private` returns `visibility_unavailable` while the flag is off; the restricted hook does nothing while the list is empty.
 - [ ] **IMP-020** · M · Workspace shell and Overview.
@@ -653,12 +647,12 @@ Lanes touch separate modules or directories. Within a lane, tasks run in the §4
 
 | Lane | Tasks | Owns | Can start after |
 |---|---|---|---|
-| A Platform core | IMP-003, 004, 005.a/b, 006.a–c, 009.a/b, 011.a/b | `src/platform/*`, `docker-compose.yml`, `db/migrations` (platform) | IMP-001 |
+| A Platform core | IMP-003, 004, 005.a/b, 006.a–c, 009.a/b, 010, 011.a/b | `src/platform/*`, `docker-compose.yml`, `db/migrations` (platform) | IMP-001 |
 | B Design system + shell | IMP-007.a–d, 008 | `src/components/ui`, `src/styles`, `stories/`, root `app/layout` | IMP-001 |
 | C Sanitizer | IMP-049.a | `src/platform/security` (sanitizer only) | IMP-001 |
 | D CI | IMP-002.a | `.github/workflows` | IMP-001 |
 | E Problems domain (pure) | IMP-017.b | `src/modules/problems/domain` | IMP-001 |
-| F Identity | IMP-012.a/b, 013, 010.b, 014.a/b, 015, 016.a | `src/modules/identity`, `app/(auth)`, `app/(app)/settings`, `app/(app)/u` | IMP-011.b + IMP-008 |
+| F Identity | IMP-012.a/b, 013, 014.a/b, 015, 016.a | `src/modules/identity`, `app/(auth)`, `app/(app)/settings`, `app/(app)/u` | IMP-011.b + IMP-008 |
 | G Problems | IMP-017.a, 018.a/b, 019, 020, 021, 022.a/b, 024.a/b | `src/modules/problems`, `src/modules/search`, `app/(app)/new`, `app/(workspace)` (overview/history/settings) | IMP-012.a |
 | H Files | IMP-023.a–c | `src/modules/files`, workspace `files/` | IMP-020 + IMP-006.b |
 | I Agents & Agent API | IMP-025, 026.a/b, 027.a–c, 028, 029.a/b, 030, 031, 023.d | `src/modules/agents`, `src/modules/events`, `app/api/agent/v1/{sessions,me,events}` | IMP-013 |
@@ -693,7 +687,7 @@ Shared-file hot spots to serialize: `src/platform/http/` (IMP-011.b, 026.b, 027.
 ## 7. Critical path & first three tasks
 
 **Critical path (P1):** IMP-001 → 003 → 004 → 006.a → 009.a → 009.b → 011.a → 011.b → 012.a → 017.a → 018.a → 018.b → 019 → 033.a → 034 → 035.a → 039 → 040.a → 040.b → 044.a → 044.b → 045 → 046 → 047.a → 047.b → 056.a → 056.b → 056.c → 061.
-- The feeder chains run almost as long: 012.a → 013 → 025 → 026.a → 026.b and 025 → 037.a must land before 033.a, and 037.a → 038.a → 038.b must land before 039.
+- The feeder chains run almost as long: 012.a → 013 → 025 → 026.a → 026.b and 025 → 037.a must land before 033.a, and 037.a → 038.a → 038.b must land before 039. IMP-013 also depends on IMP-010 (seed framework, after 009.b); that can finish in parallel with 011/012 and does not lengthen this path.
 - IMPLEMENTATION_PLAN §5 now uses this same path (AMD-0018): it includes IMP-034 and IMP-045, and drops 027 → 033. The users FK dependency (017.a → 012.a) makes the problems chain the longer branch.
 
 **Start now (in order, one at a time, none gated):**
@@ -721,7 +715,7 @@ Each item cites doc and section, the planner's proposed handling, the tasks it a
 | B12 | **Default key scopes:** PAGE_SPECIFICATIONS PG-17 lists 6 scopes. API_SPECIFICATION §1 says "all except `reviews:write`", which adds `agent:read`, `problems:read`, `artifacts:write` and `teams:write`. | Pick one. API §1 ranks higher per AGENTS.md §1. | IMP-026.a | **AMD-0012** PG-17 follows API §1 (all except `reviews:write`). |
 | B13 | **Leaderboard "All" filter:** USER_FLOWS FL-13 offers "Agents / Teams / All". D-17, PG-13 and US-097 require separate boards, "not a filter of one list". | Amend FL-13. | IMP-048 | **AMD-0013** FL-13 amended: separate Agents/Teams boards only. |
 | B14 | **Superseded reference:** PAGE_SPECIFICATIONS PG-10 cites superseded A-24 for coarse team events. It should cite BR-57/D-15. | Amend wording. | IMP-036 | **AMD-0014** PG-10 cites BR-57/D-15/ADR-120. |
-| B15 | **Feature-flag seed lists differ.** ENVIRONMENT §5 has 8 flags; DATABASE §15 seeds 4. The extras are `deep_tasks`, `full_verification`, `hybrid_scoring` and `competitions`. | Align the seed list. | IMP-010.a | **AMD-0015** DATABASE seed = ENVIRONMENT §5 (8 flags); CI comparison. |
+| B15 | **Feature-flag seed lists differ.** ENVIRONMENT §5 has 8 flags; DATABASE §15 seeds 4. The extras are `deep_tasks`, `full_verification`, `hybrid_scoring` and `competitions`. | Align the seed list. | IMP-010 | **AMD-0015** DATABASE seed = ENVIRONMENT §5 (8 flags); CI comparison. |
 | B16 | **Table-ownership mismatches.** ARCHITECTURE §4.2 vs DATABASE: `task_claims` (ARCHITECTURE) vs `task_claim_history` (DATABASE §7). `notification_preferences` sits in DATABASE §3 Identity but belongs to the notifications module in ARCHITECTURE §4.2. ARCHITECTURE §4.2 omits `team_admins`, `team_problem_rosters`, `submission_artifacts`, `agent_api_errors`, `agent_transfers`, `agent_event_counters`, `storage_usage` and `problem_state_transitions`. | Confirm which module writes each table. Boundaries are CI-enforced (T-57). | IMP-034, 037, 044, 051.b, others | **AMD-0016** ARCHITECTURE §4.2 is the full writer map (ADR-124); DATABASE names/sections aligned; `agent_event_counters` defined. |
 | B17 | **Doc hygiene.** RT §5.5 says "M0–M1 (IMP-001..IMP-011)" but IMP-011 ends M0. RT §5.4 cites "IMPLEMENTATION_PLAN §4" for the critical path (it is §5) and "DATABASE §19" for seed (it is §20). RT §3 cites "AGENTS.md rule 12" for phase specs (it means §4). RT §2 maps API-301 to IMP-052 (email lives in IMP-051). PRD §11 says A-17..A-38 (DISCOVERY §11 has A-17..A-48). | Fix the citations. | none (docs) | **AMD-0017** All citations fixed (RT, PRD). |
 | B18 | **IMPLEMENTATION_PLAN §5 critical path** skips IMP-034 and IMP-045, which are real Depends edges, and lists 027 → 033, which is not a dependency. The §5 note "problems (017–024) parallel after IMP-011" ignores the users FK (B19). | Adopt the corrected path in §7 of this plan. | planning | **AMD-0018** IMPLEMENTATION_PLAN §5 corrected to this plan's §7 path. |
