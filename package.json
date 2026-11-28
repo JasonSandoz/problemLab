@@ -18,6 +18,7 @@
     "test:contract": "vitest run tests/contract",
     "test:e2e": "playwright test",
     "check:boundaries": "depcruise --config .dependency-cruiser.cjs --output-type err app src instrumentation.ts instrumentation-node.ts reference-agent tests stories scripts",
+    "check:contrast": "node --experimental-strip-types scripts/check-contrast.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d --wait && node scripts/minio-bucket-init.mjs",
