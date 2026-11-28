@@ -1,3 +1,3 @@
 # src/platform/observability
 
-Logger, tracing, metrics, and redaction.
+JSON logger, request id, and secret redaction. Tracing and Sentry are IMP-005.b.
