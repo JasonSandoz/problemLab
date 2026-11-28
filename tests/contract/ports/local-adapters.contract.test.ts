@@ -131,7 +131,7 @@ test("cron simulator fires interval and daily UTC jobs from the clock and retrie
   expect(await simulator.tick()).toContain("digest-emails");
 });
 
-test("API key hash is SHA-256 of the versioned pepper and the secret", () => {
+test("T-67 API key hash is SHA-256 of the pepper material and verifies in constant time", () => {
   const hash = hashApiKey("v1:pepper", "secret");
   expect(hash.pepperVersion).toBe("v1");
   expect(Buffer.from(hash.hash).toString("hex")).toBe(
@@ -144,12 +144,12 @@ test("API key hash is SHA-256 of the versioned pepper and the secret", () => {
   expect(() => hashApiKey("pepper", "secret")).toThrow(CryptoError);
 });
 
-test("AES-256-GCM rejects tampering and the wrong key, and uses a fresh nonce", () => {
+test("T-67 encrypts with the first ENCRYPTION_KEY, decrypts an older kid, and rejects a short tag", () => {
   const key = `k1:${Buffer.alloc(32, 7).toString("base64")}`;
   const wrong = `k1:${Buffer.alloc(32, 9).toString("base64")}`;
   const later = `k2:${Buffer.alloc(32, 8).toString("base64")}`;
   const plaintext = new TextEncoder().encode("webhook-secret");
-  const encoded = encryptSecret(key, plaintext);
+  const encoded = encryptSecret(`${key},${later}`, plaintext);
   const again = encryptSecret(key, plaintext);
 
   expect(readNonce(encoded)).toHaveLength(12);
@@ -172,4 +172,8 @@ test("AES-256-GCM rejects tampering and the wrong key, and uses a fresh nonce", 
   expect(() => decryptSecret(key, tampered)).toThrow(CryptoError);
   expect(() => decryptSecret(wrong, encoded)).toThrow(CryptoError);
   expect(() => decryptSecret(later, encoded)).toThrow(CryptoError);
+  const shortTag = Buffer.concat([Buffer.alloc(12, 1), Buffer.alloc(15, 2)]);
+  expect(() => decryptSecret(key, `k1:${shortTag.toString("base64")}`)).toThrow(
+    CryptoError,
+  );
 });

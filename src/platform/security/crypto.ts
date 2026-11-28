@@ -46,6 +46,20 @@ export function hashApiKey(pepper: string, secret: string): ApiKeyHash {
   return { hash: new Uint8Array(hash), pepperVersion: `v${version}` };
 }
 
+/** SHA-256 of the raw session token, lowercase hex (SECURITY §7, AMD-0031). */
+export function hashSessionToken(token: string): string {
+  return createHash("sha256").update(token, "utf8").digest("hex");
+}
+
+/** Constant-time compare of a session token with its stored SHA-256 hex. */
+export function verifySessionToken(token: string, storedHex: string): boolean {
+  const computed = Buffer.from(hashSessionToken(token), "hex");
+  if (!/^[0-9a-f]{64}$/.test(storedHex)) {
+    return false;
+  }
+  return timingSafeEqual(computed, Buffer.from(storedHex, "hex"));
+}
+
 /** Constant-time check of a stored `{ hash, pepperVersion }` against the current pepper. */
 export function verifyApiKey(
   pepper: string,
@@ -68,7 +82,6 @@ export function encryptSecret(
   encryptionKey: string,
   plaintext: Uint8Array,
 ): string {
-  // active-key rule pending AMD-0031
   const current = parseEncryptionKeys(encryptionKey)[0];
   if (current === undefined) {
     throw new CryptoError("ENCRYPTION_KEY is empty");
