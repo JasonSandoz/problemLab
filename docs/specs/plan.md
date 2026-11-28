@@ -82,7 +82,7 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Files: `src/platform/observability/`
   - Depends: IMP-005.a
   - Done when: traces are visible locally. Sentry DSN is only required in staging and production (ENVIRONMENT §2), so Sentry capture is verified when OQ-1 closes.
-- [ ] **IMP-006.a** · M · (IMP-006 is `[OQ-1]`-gated only through its cloud part IMP-006.d; 006.a–c proceed now.) Port interfaces plus Clock, Ids and Crypto implementations, and the local in-process queue with cron simulator.
+- [x] **IMP-006.a** · M · (IMP-006 is `[OQ-1]`-gated only through its cloud part IMP-006.d; 006.a–c proceed now.) Port interfaces plus Clock, Ids and Crypto implementations, and the local in-process queue with cron simulator.
   - Specs: ARCHITECTURE §3, §4.1; ENVIRONMENT §3 (`queue:dev`); SECURITY §12
   - Files: `src/platform/ports/`, `src/platform/adapters/local-queue`, `src/platform/security/` (hashing, AES-256-GCM)
   - Depends: IMP-004, IMP-005.a
