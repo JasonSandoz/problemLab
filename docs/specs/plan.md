@@ -50,7 +50,7 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Specs: file_structure §1–§3, T-57, ADR-101, ENVIRONMENT §1
   - Files: `package.json`, `tsconfig.json`, `.dependency-cruiser.cjs`, `app/`, `src/{modules,contracts,platform,components,styles,lib}/` (README stubs), `db/`, `tests/`, `stories/`, `scripts/`, `reference-agent/`, root `AGENTS.md` copy, `docs/specs/`
   - Depends: —
-  - Done when: `pnpm lint typecheck check:boundaries` pass; skeleton dirs have README stubs; T-57 rules active.
+  - Done when: `pnpm lint typecheck check:boundaries` pass; skeleton dirs have README stubs; T-57 rules active, including the AMD-0029 edges: (1) `notifications`/`events`/`audit` may only `import type` from another domain module's public `index.ts` (value imports fail the rule; runtime contracts in `src/contracts`); (2) `infrastructure` may import own `domain` types and `src/platform/ports` in addition to `src/platform/db` and Drizzle, and must not import other modules' internals; (3) `application` may import `ActorContext` and its types and guards from `src/platform/auth`, and must not import session, cookie, or Auth.js config internals.
 - [ ] **IMP-002.a** · M · CI pipeline (GitHub Actions) for local-capable stages, plus branch protection.
   - Specs: DEPLOYMENT §3, T-55, TESTING_STRATEGY §1
   - Files: `.github/workflows/`
@@ -65,7 +65,7 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Specs: DATABASE §1, §19; ADR-104, ADR-117
   - Files: `src/platform/db/`, `drizzle.config.ts`, `db/migrations/0001_*.sql`, `src/platform/ports` (Ids)
   - Depends: IMP-003
-  - Done when: migration 0001 creates `citext` and `pg_trgm` and has a rollback note; tx helper tests pass against docker compose Postgres.
+  - Done when: migration 0001 creates `citext` and `pg_trgm` and has a rollback note; tx helper tests pass against docker compose Postgres, including T-59 (AMD-0030 / ADR-104: a second call to the application tx helper while a transaction is open throws `NestedTransactionError`; the inner call does not join the outer transaction and does not create a savepoint; the outer transaction can still roll back cleanly).
   - Gate: `[OQ-1: Neon]` for cloud provisioning only (Neon projects/branches, pooled URLs). The code, migrations and tests are **not** gated and proceed now (ADR-122, AMD-0028).
 - [ ] **IMP-002.b** · S · **↻ Reordered (after IMP-004; it applies migrations and seed, which IMP-004 creates).** Preview deploy hooks with a Neon branch per PR. `[OQ-1: Neon]` (also needs Vercel hosting, A-05)
   - Specs: DEPLOYMENT §1, §3; DATABASE §19
@@ -139,20 +139,20 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Depends: IMP-004
   - Done when: `audit_log` is partitioned monthly (current + next 2); the app role has INSERT/SELECT only; T-54 is green.
 - [ ] **IMP-009.b** · L · Outbox (`domain_events`) writer in the tx helper, `outbox-relay` cron, consumer runtime with event-id idempotency, queue and cron routes. `[OQ-1: Vercel Queues]` for production delivery; the local queue stands in.
-  - Specs: ARCHITECTURE §7.1–§7.3; DATABASE §14; ADR-107; API-302, API-303
+  - Specs: ARCHITECTURE §7.1–§7.3; DATABASE §14; ADR-107; API-302, API-303; AMD-0029 (events allowlist)
   - Files: `src/platform/events/`, `src/modules/events/**`, `app/api/queues/[topic]/[consumer]/route.ts`, `app/api/cron/[job]/route.ts`
   - Depends: IMP-004, IMP-006.a, IMP-009.a
-  - Done when: the T-14 framework part is green (duplicate delivery is idempotent); cron routes reject a missing `CRON_SECRET`.
+  - Done when: the T-14 framework part is green (duplicate delivery is idempotent); cron routes reject a missing `CRON_SECRET`; T-57 is green for the AMD-0029 events edge (`events` may only `import type` from another domain module's public `index.ts`; value imports fail the rule; runtime contracts in `src/contracts`).
 - [ ] **IMP-010.a** · M · Platform-admin data: feature flags (30 s cached reader), settings (A-31 defaults, BR-45 quotas), license allowlist, categories, seed framework.
   - Specs: DATABASE §15, §20; A-19, A-31, A-39; ENVIRONMENT §5; T-28
   - Files: `src/modules/platform-admin/**`, `src/platform/flags/`, `db/seed/`
   - Depends: IMP-009.b
   - Done when: seeds load and the T-28 reader part is green; the flag seed equals ENVIRONMENT §5 (8 flags, all off; AMD-0015); the `bounties` table migration exists with no write path while the flag is off (AMD-0005).
 - [ ] **IMP-011.a** · M · Server Action wrapper: zod parse from `src/contracts`, ActorContext type, Result envelope, WEB rate-class hook, audit helper, revalidation.
-  - Specs: ARCHITECTURE §5, §6.1; API_SPECIFICATION §5 (preamble), §8 (WEB); SECURITY §8
+  - Specs: ARCHITECTURE §5, §6.1; API_SPECIFICATION §5 (preamble), §8 (WEB); SECURITY §8; AMD-0029 (application ActorContext allowlist)
   - Files: `src/platform/actions/`, `src/platform/auth/` (ActorContext), `src/contracts/actions/`
   - Depends: IMP-006.c, IMP-009.b
-  - Done when: wrapper unit tests pass; the T-11 harness is in place (placement confirmed, AMD-0008).
+  - Done when: wrapper unit tests pass; the T-11 harness is in place (placement confirmed, AMD-0008); T-57 is green for the AMD-0029 auth-import edge (`application` may import `ActorContext` and its types and guards from `src/platform/auth`, and must not import session, cookie, or Auth.js config internals).
 - [ ] **IMP-011.b** · M · Route Handler wrappers `withAgentApi` and `withInternal`, plus health and readiness endpoints.
   - Specs: API_SPECIFICATION §1, §6; ARCHITECTURE §6.1 (steps 1, 3–5, 7–8; key lookup comes in IMP-026.b); BR-45; API-304, API-305
   - Files: `src/platform/http/`, `app/api/health/`, `app/api/ready/`
