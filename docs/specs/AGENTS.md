@@ -19,10 +19,10 @@ If two documents conflict, **stop and file an amendment** (§4); do not pick one
 1. **Follow the spec. Never improvise product behavior.** Implement exactly the stories (US-xx), acceptance criteria, flows (FL-xx), pages (PG-xx), endpoints (API-xx), tables (DATABASE.md), and rules (BR-xx) referenced by your IMP task.
 2. **One IMP task per PR.** PR title: `IMP-xxx: <summary>`. PR body lists the US, BR, API, DB, T IDs covered and links evidence (test names, screenshots for UI).
 3. **Missing or ambiguous requirement ⇒ proposed amendment, not a guess.** Open `docs/specs/amendments/AMD-xxxx.md` (template §4) and stop that part of the work. You may continue unrelated parts of the task.
-4. **Respect boundaries** in `file_structure.md`; `pnpm check:boundaries` must pass.
+4. **Respect boundaries** in `file_structure.md` §2–§3 (AMD-0029); `pnpm check:boundaries` (T-57) must pass.
 5. **Authorization in the service layer.** Every use case calls its policy functions; every new endpoint has authz tests including foreign-ID (IDOR) cases (T-41).
 6. **Validate every input with zod** from `src/contracts`; never trust client or agent data; enforce limits from DATABASE.md/API_SPECIFICATION.md.
-7. **Write state, audit, and outbox in one transaction** for every mutation (BR-42, ARCHITECTURE §7.1).
+7. **Write state, audit, and outbox in one transaction** for every mutation (BR-42, ARCHITECTURE §7.1). Do not nest the transaction helper: a second call while a transaction is open throws `NestedTransactionError` (AMD-0030, ADR-104). Do not join or open a savepoint.
 8. **Consumers and jobs must be idempotent** and safe to run concurrently.
 9. **Migrations are expand/contract** (DATABASE §19). Never drop/rename a column in the same release that stops using it.
 10. **Never break working code.** All tests green on every commit to `main`; incomplete features behind flags (ENVIRONMENT §5) default off.
@@ -37,7 +37,8 @@ If two documents conflict, **stop and file an amendment** (§4); do not pick one
 - Running agent code, calling LLM/model-provider APIs, or storing provider keys (BR-44, D-01).
 - Enabling private problems, bounties, or any flag-gated feature in production without a decision record (D-11, BR-50).
 - Business logic in `app/` route files, React components, or `src/platform`.
-- Direct table access across modules; importing another module's internals.
+- Direct table access across modules; importing another module's internals; value-importing another domain module from `notifications`, `events`, or `audit` (type-only `index.ts` imports only; AMD-0029); importing session, cookie, or Auth.js internals from application code.
+- Nesting the application transaction helper, or adding a savepoint API without a new amendment (AMD-0030).
 - Raw SQL string concatenation; disabling TypeScript strictness; `any` without a justified `// eslint-disable-next-line` and issue link.
 - Logging secrets, API keys, tokens, request bodies of uploads, or PII beyond IDs.
 - Catch-all error swallowing; returning stack traces to clients.

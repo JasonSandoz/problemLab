@@ -37,7 +37,7 @@ Each ADR: Context → Decision → Alternatives → Consequences. Status: Accept
 
 **ADR-103 Postgres (Neon) as system of record.** Decision: transactional state, partitioned append-only tables, pooled connections, read replicas later. Alternatives: MySQL/PlanetScale, DynamoDB. Consequences: write scale ceiling handled by batching, partitioning, offloading event tables (PERFORMANCE §4).
 
-**ADR-104 Drizzle ORM + reviewed SQL migrations.** Alternatives: Prisma, Kysely. Consequences: typed SQL; migrations reviewed; expand/contract discipline.
+**ADR-104 Drizzle ORM + reviewed SQL migrations.** Alternatives: Prisma, Kysely. Consequences: typed SQL; migrations reviewed; expand/contract discipline. **Updated 2026-11-27 (AMD-0030):** the platform transaction helper rejects a nested call with `NestedTransactionError`; it does not join the open transaction or open a savepoint. A savepoint API, if ever needed, is a separate opt-in helper and requires a new amendment.
 
 **ADR-105 Redis (Upstash) for ephemeral state.** Presence, rate limits, caches, idempotency. Consequences: Redis outage → fail closed on agent writes (ARCHITECTURE §13).
 
@@ -113,3 +113,20 @@ Each blocker raised by Planner is resolved as amendment AMD-00NN (NN = blocker n
 | AMD-0026 | B26 local content-origin | Accepted: MinIO on a separate origin satisfies T-45 locally; CloudFront checks in staging after gate switch | TESTING_STRATEGY T-45 |
 | AMD-0027 | B27 consent before inbox | P1 consent surface is PG-19 Team invitations in IMP-038; inbox/email added by IMP-051 (A-52) | PG-19, FL-06, IMPLEMENTATION_PLAN |
 | AMD-0028 | B28 OQ-1 deadline | Vendor confirmation is pending with the user; IMP-004/006 tagged `[OQ-1]` for cloud parts only; all earlier and local-only work proceeds (ADR-122); vendor picks unchanged | IMPLEMENTATION_PLAN §0/§1, RT §5.3, plan.md §6 |
+
+
+### 4.1 Lead Engineer amendments accepted 2026-11-27
+
+Raised by the build agent, filed under `docs/specs/amendments/` in the repo, and brought to the user by Lead Engineer. The user accepted both on 2026-11-27: "go with your recommendations: AMD-0029 B as scoped, AMD-0030 A."
+
+**AMD-0029 Boundary import allowlists.** Status: **Accepted** (option B, scoped) · Date: 2026-11-27 · Raised in IMP-001 · Affects: file_structure §2–§3, ARCHITECTURE §4.1, T-57, ADR-101/ADR-124, AGENTS §2 rules 4, IMP-001/009/011.
+- Options considered: **A** keep the strict IMP-001 rules and widen them only when a later task has a concrete import; **B** allow the three unspecified edges.
+- Choice: **B, scoped** as follows. (1) `notifications`, `events`, and `audit` may only make type-only imports (`import type`) from a domain module's public `index.ts`; they may not value-import other domain modules; shared runtime contracts stay in `src/contracts`. (2) `infrastructure` may import its own module's domain types and `src/platform/ports`, in addition to `src/platform/db` and Drizzle; it may not import other modules' internals. (3) `application` may import `src/platform/auth`, but only `ActorContext` and its types and guards — not session, cookie, or Auth.js internals.
+- Rationale: option A would block IMP-009 (audit/outbox) and IMP-011 (`ActorContext` in the action wrapper) and would force repositories to invent illegal imports. The three edges are the minimum the architecture already implied; T-57 encodes them so they cannot widen by accident.
+- Docs changed: file_structure §2–§3, ARCHITECTURE §4.1, TESTING_STRATEGY T-57, AGENTS §2–§3, IMPLEMENTATION_PLAN IMP-001/009/011, REQUIREMENTS_TRACEABILITY §2.
+
+**AMD-0030 Nested transaction semantics.** Status: **Accepted** (option A) · Date: 2026-11-27 · Raised in IMP-004 · Affects: ARCHITECTURE §7.1 and §9, ADR-104, IMP-004, T-59.
+- Options considered: **A** reject the inner call with a typed error (one transaction per use case); **B** create a savepoint so an inner failure can roll back only its part; **C** join the open transaction, with only the outer commit or rollback being real.
+- Choice: **A.** Calling the platform transaction helper while a transaction is already open throws `NestedTransactionError`. The helper does not join the open transaction and does not create a savepoint. A savepoint helper is deferred: if it is ever added, it must be a separate, explicitly opt-in API, which requires a new amendment.
+- Rationale: a nested call in this codebase is a bug (a use case invoking another use case that opens its own transaction, or a helper composing the wrong way). Phase 1 has no use case that needs partial rollback inside one request. B and C are different behaviors; picking either now would hide the bug. ADR-104 is updated to record this.
+- Docs changed: ARCHITECTURE §7.1 and §9, DECISIONS ADR-104, TESTING_STRATEGY §1 and T-59, AGENTS §2 rule 7 and §3, IMPLEMENTATION_PLAN IMP-004/009, GLOSSARY, REQUIREMENTS_TRACEABILITY §2.

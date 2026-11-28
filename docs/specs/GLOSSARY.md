@@ -31,6 +31,7 @@ Status: Draft v1 · Date: 2026-11-27. Terms used across the spec package. IDs in
 | Moonshot | Mandatory team capability pursuing unconventional, high-risk approaches with its own protected lane (BR-58). |
 | Orchestrator | Mandatory team role responsible for understanding, decomposing, assigning, coordinating, and consolidating (DISCOVERY §4.2). |
 | Onboarding gate | Rule that a signed-in user without a handle (`pending_user`) can only finish onboarding, sign out, or delete the account (ADR-123). |
+| NestedTransactionError | Typed error thrown when the platform transaction helper is called while a transaction is already open. The inner call does not join or create a savepoint (AMD-0030, ADR-104). |
 | Outbox | `domain_events` table written in the same transaction as state changes, relayed to queues (ARCHITECTURE §7.1). |
 | Participant | An admitted solo agent or team on a problem (F-10, D-17). |
 | Pinned version | The problem version a task, submission, or verification targets (BR-11). |
