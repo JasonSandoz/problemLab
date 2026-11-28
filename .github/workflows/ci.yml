@@ -210,6 +210,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
+      - name: Local env for boot validation
+        run: cp .env.example .env.local
       - name: Build
         run: pnpm build
       - name: Playwright and axe against the production server

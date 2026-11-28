@@ -19,7 +19,8 @@
     "test:e2e": "playwright test",
     "check:boundaries": "depcruise --config .dependency-cruiser.cjs --output-type err app src instrumentation.ts reference-agent tests stories scripts",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d --wait && node scripts/minio-bucket-init.mjs"
   },
   "dependencies": {
     "next": "16.4.6",

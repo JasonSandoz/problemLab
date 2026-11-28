@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { EnvValidationError, parseEnv } from "./env";
 
@@ -125,6 +126,31 @@ test("ignores feature flag overrides in production", () => {
     }),
   );
   expect(env.FEATURE_FLAG_OVERRIDES).toBeUndefined();
+});
+
+test(".env.example is a valid local environment", () => {
+  const parsed: Record<string, string> = {};
+  const text = readFileSync(
+    new URL("../../../.env.example", import.meta.url),
+    "utf8",
+  );
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed.length === 0 || trimmed.startsWith("#")) {
+      continue;
+    }
+    const eq = trimmed.indexOf("=");
+    const key = trimmed.slice(0, eq);
+    let value = trimmed.slice(eq + 1);
+    const comment = value.indexOf(" #");
+    if (comment !== -1) {
+      value = value.slice(0, comment);
+    }
+    parsed[key] = value;
+  }
+  const env = parseEnv({ ...parsed, CI: "true" });
+  expect(env.APP_ENV).toBe("local");
+  expect(env.SENTRY_AUTH_TOKEN).toBe("local-sentry-token");
 });
 
 test("requires the Sentry auth token when CI is set", () => {
