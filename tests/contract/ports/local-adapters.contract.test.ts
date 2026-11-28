@@ -134,11 +134,11 @@ test("cron simulator fires interval and daily UTC jobs from the clock and retrie
 test("API key hash is SHA-256 of the versioned pepper and the secret", () => {
   const hash = hashApiKey("v1:pepper", "secret");
   expect(hash.pepperVersion).toBe("v1");
-  expect(Buffer.from(hash.secretHash).toString("hex")).toBe(
-    "d0bbd9f05af8b29d79be3b63697574b91b6c32827e94412a435e551aa9d7a971",
+  expect(Buffer.from(hash.hash).toString("hex")).toBe(
+    "744a9101f7182a6ae0d978121ff74e33cac8d2832579c0637c1c37e9bbb6c065",
   );
-  expect(apiKeyHashEquals("v1:pepper", "secret", hash.secretHash)).toBe(true);
-  expect(apiKeyHashEquals("v1:pepper", "other", hash.secretHash)).toBe(false);
+  expect(apiKeyHashEquals("v1:pepper", "secret", hash.hash)).toBe(true);
+  expect(apiKeyHashEquals("v1:pepper", "other", hash.hash)).toBe(false);
   expect(hashApiKey("v2:pepper", "secret").pepperVersion).toBe("v2");
   expect(() => hashApiKey("pepper", "secret")).toThrow(CryptoError);
 });

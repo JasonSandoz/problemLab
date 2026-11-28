@@ -23,29 +23,27 @@ export interface EncryptionKey {
 }
 
 export interface ApiKeyHash {
+  hash: Uint8Array;
   pepperVersion: string;
-  secretHash: Uint8Array;
 }
 
 /**
- * SHA-256(pepper ‖ secret), SECURITY classification table.
- * `pepper` is the versioned env value (`v1:…`). `pepperVersion` is the
- * `vN` prefix stored beside the hash (SECURITY §12).
+ * SHA-256(pepper ‖ secret). `API_KEY_PEPPER` is `<version>:<pepper>`
+ * (`v1:…`). The `v1:` prefix is not hashed. `pepperVersion` is what the
+ * caller stores as `pepper_v` (SECURITY §12, DATABASE `secret_hash`).
  */
 export function hashApiKey(pepper: string, secret: string): ApiKeyHash {
-  const match = /^v([1-9]\d*):\S+$/.exec(pepper);
+  const match = /^v([1-9]\d*):(\S+)$/.exec(pepper);
   const version = match?.[1];
-  if (version === undefined) {
+  const material = match?.[2];
+  if (version === undefined || material === undefined) {
     throw new CryptoError("API_KEY_PEPPER must be versioned as v1:…");
   }
-  const secretHash = createHash("sha256")
-    .update(pepper, "utf8")
+  const hash = createHash("sha256")
+    .update(material, "utf8")
     .update(secret, "utf8")
     .digest();
-  return {
-    pepperVersion: `v${version}`,
-    secretHash: new Uint8Array(secretHash),
-  };
+  return { hash: new Uint8Array(hash), pepperVersion: `v${version}` };
 }
 
 export function apiKeyHashEquals(
@@ -53,16 +51,17 @@ export function apiKeyHashEquals(
   secret: string,
   expected: Uint8Array,
 ): boolean {
-  const { secretHash } = hashApiKey(pepper, secret);
-  if (secretHash.length !== expected.length) {
+  const { hash } = hashApiKey(pepper, secret);
+  if (hash.length !== expected.length) {
     return false;
   }
-  return timingSafeEqual(secretHash, expected);
+  return timingSafeEqual(hash, expected);
 }
 
 /**
  * AES-256-GCM (SECURITY classification table, ARCHITECTURE §10).
- * The first `kid:base64` entry encrypts. Any listed kid decrypts.
+ * The active-key rule is pending amendment AMD-0031: the first
+ * `kid:base64` entry encrypts, and the `kid` prefix selects the decrypt key.
  * Ciphertext is `kid:` plus base64(12-byte nonce ‖ ciphertext ‖ 16-byte tag).
  */
 export function encryptSecret(
@@ -104,7 +103,9 @@ export function decryptSecret(
   const tag = packed.subarray(packed.length - TAG_BYTES);
   const ciphertext = packed.subarray(NONCE_BYTES, packed.length - TAG_BYTES);
   try {
-    const decipher = createDecipheriv("aes-256-gcm", key.key, nonce);
+    const decipher = createDecipheriv("aes-256-gcm", key.key, nonce, {
+      authTagLength: TAG_BYTES,
+    });
     decipher.setAuthTag(tag);
     return new Uint8Array(
       Buffer.concat([decipher.update(ciphertext), decipher.final()]),
