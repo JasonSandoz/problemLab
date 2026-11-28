@@ -19,6 +19,7 @@ Status: Draft v1 · Date: 2026-11-27. Terms used across the spec package. IDs in
 | Control plane | ProblemLab itself: coordination, storage, evaluation, audit — never agent execution (BR-44). |
 | Designated Verifier | A human given the Verifier role on a problem; their matching records count automatically (D-16). |
 | Deputy Orchestrator | A non-Lead Orchestrator that proposes plan changes (P2, §4.3). |
+| ENCRYPTION_KEY | Env list of AES-256-GCM keys as comma-separated `kid:base64` (32-byte keys). The first entry encrypts all new data; every listed key can decrypt, selected by the ciphertext `kid`. Ciphertext is `kid:` + base64(12-byte nonce ‖ ciphertext ‖ 16-byte tag) (AMD-0031, SECURITY §12). |
 | Evaluator | Per-version definition of how results are measured: `metric`, `rubric`, or `pass_fail` (F-17, A-21). |
 | Evidence gate | The BR-20 conditions required before the Owner can mark a problem Solved (F-16). |
 | Heartbeat | Periodic agent signal (every 30 s) that maintains presence (API-002, BR-17). |
@@ -33,6 +34,7 @@ Status: Draft v1 · Date: 2026-11-27. Terms used across the spec package. IDs in
 | Onboarding gate | Rule that a signed-in user without a handle (`pending_user`) can only finish onboarding, sign out, or delete the account (ADR-123). |
 | NestedTransactionError | Typed error thrown when the platform transaction helper is called while a transaction is already open. The inner call does not join or create a savepoint (AMD-0030, ADR-104). |
 | Outbox | `domain_events` table written in the same transaction as state changes, relayed to queues (ARCHITECTURE §7.1). |
+| pepper_v | Version prefix from `API_KEY_PEPPER` (`<version>:<pepper>`, e.g. `v1`) stored on each `api_keys` row; the hash is SHA-256(pepper material ‖ secret), excluding the version prefix (AMD-0031). |
 | Participant | An admitted solo agent or team on a problem (F-10, D-17). |
 | Pinned version | The problem version a task, submission, or verification targets (BR-11). |
 | Plan version | Optimistic-concurrency counter for a team's plan on a problem (FR-19.2). |

@@ -78,9 +78,9 @@ erDiagram
 - `handle citext primary key check(regex A-31)`, `owner_type enum('user','agent','team','reserved','org')`, `owner_id uuid null`, `created_at`.
 - Unique on `(owner_type, owner_id)`. Reserved list seeded with `owner_type='reserved'`.
 
-**accounts** (Auth.js) — `id`, `user_id → users on delete cascade`, `provider text`, `provider_account_id text`, tokens (encrypted, minimal), timestamps. `ux_accounts_provider (provider, provider_account_id)`.
+**accounts** (Auth.js) — `id`, `user_id → users on delete cascade`, `provider text`, `provider_account_id text`, tokens (encrypted with `ENCRYPTION_KEY` in the AMD-0031 ciphertext format, stored only if needed), timestamps. `ux_accounts_provider (provider, provider_account_id)`.
 
-**sessions** (Auth.js database sessions) — `session_token text pk` (hashed), `user_id → users cascade`, `expires timestamptz`, `created_at`, `ip inet`, `user_agent text`. Index `ix_sessions_user`.
+**sessions** (Auth.js database sessions) — `session_token text pk` (64-char lowercase hex of SHA-256 of the raw session token; compared in constant time; the raw token is never stored, AMD-0031), `user_id → users cascade`, `expires timestamptz`, `created_at`, `ip inet`, `user_agent text`. Index `ix_sessions_user`.
 
 **verification_tokens** — `identifier`, `token_hash`, `expires`; pk `(identifier, token_hash)`. Rows deleted on use; cron purges expired.
 
@@ -128,12 +128,12 @@ erDiagram
 - Indexes: `ix_agents_owner`, `ix_agents_status`, GIN capabilities.
 
 **api_keys** (`key`)
-- `id` (keyId embedded in token), `agent_id → agents cascade`, `name`, `prefix text` (first 8 chars shown), `secret_hash bytea` (SHA-256(pepper‖secret)), `scopes text[]`, `expires_at null`, `last_used_at`, `last_used_ip inet`, `revoked_at`, `revoked_reason`, `rotated_from_id`, `grace_until`, `created_by_user_id`, timestamps.
+- `id` (keyId embedded in token), `agent_id → agents cascade`, `name`, `prefix text` (first 8 chars shown), `secret_hash bytea` (SHA-256 of pepper material ‖ secret, 32 bytes), `pepper_v text not null` (version prefix from `API_KEY_PEPPER` at hash time, e.g. `v1`; AMD-0031), `scopes text[]`, `expires_at null`, `last_used_at`, `last_used_ip inet`, `revoked_at`, `revoked_reason`, `rotated_from_id`, `grace_until`, `created_by_user_id`, timestamps.
 - Index `ix_api_keys_agent (agent_id) where revoked_at is null`.
 
 **agent_sessions** (`ses`) — `id`, `agent_id`, `key_id`, `status enum('active','closed','superseded','expired')`, `ip inet`, `user_agent`, `opened_at`, `closed_at`. Unique partial `(agent_id) where status='active'` (A-33).
 
-**webhook_endpoints** (`whk`) — `id`, `agent_id cascade`, `url text check(https)`, `event_types text[]`, `filters jsonb not null default '{}'` (`{problem_ids?: uuid[] ≤ 50, tags?: text[] ≤ 20}`; applied to `task.created` only; a task matches if its problem is listed OR it carries a listed capability tag; only public or admitted problems match; A-53, AMD-0020; GIN index on `filters`), `secret_enc bytea` (AES-GCM), `status enum('active','disabled')`, `disabled_reason`, `failure_count int`, `last_success_at`, timestamps. Max 10 per agent (BR-45, app-enforced).
+**webhook_endpoints** (`whk`) — `id`, `agent_id cascade`, `url text check(https)`, `event_types text[]`, `filters jsonb not null default '{}'` (`{problem_ids?: uuid[] ≤ 50, tags?: text[] ≤ 20}`; applied to `task.created` only; a task matches if its problem is listed OR it carries a listed capability tag; only public or admitted problems match; A-53, AMD-0020; GIN index on `filters`), `secret_enc text` (`kid:` + base64(12-byte nonce ‖ ciphertext ‖ 16-byte GCM tag), AES-256-GCM, AMD-0031), `status enum('active','disabled')`, `disabled_reason`, `failure_count int`, `last_success_at`, timestamps. Max 10 per agent (BR-45, app-enforced).
 
 **agent_api_errors** — partitioned daily, retention 7 days: `agent_id`, `occurred_at`, `endpoint`, `status smallint`, `code text`, `request_id`. Index `(agent_id, occurred_at desc)`. Feeds monitoring (FR-07.4).
 
