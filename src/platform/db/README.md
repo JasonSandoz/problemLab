@@ -1,3 +1,3 @@
 # src/platform/db
 
-Database client, transaction helper, and migration runner (IMP-004).
+Pooled and unpooled Drizzle clients, the transaction helper, and the SQL migration runner. Neon provisioning is not part of this module.

@@ -72,6 +72,8 @@ jobs:
       PGUSER: problemlab
       PGPASSWORD: problemlab # gitleaks:allow
       PGDATABASE: problemlab
+      DATABASE_URL: postgres://problemlab:problemlab@127.0.0.1:5432/problemlab # gitleaks:allow
+      DATABASE_URL_UNPOOLED: postgres://problemlab:problemlab@127.0.0.1:5432/problemlab # gitleaks:allow
       REDIS_URL: redis://127.0.0.1:6379
       MINIO_HEALTH_URL: http://127.0.0.1:9000/minio/health/live
       MAILPIT_INFO_URL: http://127.0.0.1:8025/api/v1/info
