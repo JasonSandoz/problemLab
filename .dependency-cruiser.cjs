@@ -15,8 +15,8 @@ function escapeRegExp(value) {
 
 /**
  * file_structure §3. `notifications`, `events`, and `audit` are consumed by
- * every module (calls go through `index.ts`). Their own outgoing edges are
- * empty: the "read DTOs" exception is not encoded (AMD-0029).
+ * every module (calls go through `index.ts`). Their own outgoing domain
+ * edges are type-only imports of another module's index.ts (AMD-0029).
  */
 const CONSUMED_BY_ALL = ["notifications", "events", "audit"];
 
@@ -68,23 +68,29 @@ const FRAMEWORK = [
 
 const SERVER_ONLY = ["(?:^|/)node_modules/server-only/", "^server-only(?:/|$)"];
 
+const TYPE_ONLY_DOMAIN_READERS = new Set(["notifications", "events", "audit"]);
+
 function moduleDepRules() {
   return Object.entries(MODULE_DEPS).map(([mod, allowed]) => {
     const modPattern = escapeRegExp(mod);
     const allowedIndex = allowed.map(escapeRegExp).join("|");
+    const typeOnlyReads = TYPE_ONLY_DOMAIN_READERS.has(mod);
 
     return {
       name: `${mod}-module-deps`,
       severity: "error",
-      comment: allowed.length
-        ? `file_structure §3: ${mod} may call ${allowed.join(", ")} through index.ts`
-        : `file_structure §3: ${mod} has no allowed cross-module calls (AMD-0029 for notifications/events/audit read DTOs)`,
+      comment: typeOnlyReads
+        ? `AMD-0029: ${mod} may import type from another module's index.ts; value imports of domain modules are forbidden`
+        : allowed.length
+          ? `file_structure §3: ${mod} may call ${allowed.join(", ")} through index.ts`
+          : `file_structure §3: ${mod} has no allowed cross-module calls`,
       from: { path: `^src/modules/${modPattern}/` },
       to: {
         path: `^src/modules/(?!${modPattern}/)[^/]+/`,
         ...(allowedIndex
           ? { pathNot: `^src/modules/(?:${allowedIndex})/index\\.ts$` }
           : {}),
+        ...(typeOnlyReads ? { dependencyTypesNot: ["type-only"] } : {}),
       },
     };
   });
@@ -159,13 +165,14 @@ const forbidden = [
     name: "application-allowlist",
     severity: "error",
     comment:
-      "file_structure §2: application may import its own domain, application, and infrastructure; platform db/ports/events/errors/flags/observability; and other modules' index.ts. ARCHITECTURE §4.1 also allows the server-only package and forbids React and Next.js.",
+      "file_structure §2 / AMD-0029: application may import its own domain, application, and infrastructure; platform db/ports/events/errors/flags/observability; other modules' index.ts; and src/platform/auth/actor-context.ts only. Session, cookie, and Auth.js internals stay forbidden.",
     from: { path: "^src/modules/([^/]+)/application/" },
     to: {
       pathNot: [
         "^src/modules/$1/(?:domain|application|infrastructure)/",
         "^src/modules/[^/]+/index\\.ts$",
         "^src/platform/(?:db|ports|events|errors|flags|observability)/",
+        "^src/platform/auth/actor-context\\.ts$",
         ...SERVER_ONLY,
       ],
     },
@@ -174,11 +181,13 @@ const forbidden = [
     name: "infrastructure-allowlist",
     severity: "error",
     comment:
-      "file_structure §2: infrastructure may import src/platform/db and Drizzle. ARCHITECTURE §4.1 requires the server-only package. Own-domain types and platform/ports are not granted (AMD-0029).",
+      "file_structure §2 / AMD-0029: infrastructure may import its own domain, src/platform/ports, src/platform/db, Drizzle, and server-only. Other modules' internals stay forbidden.",
     from: { path: "^src/modules/([^/]+)/infrastructure/" },
     to: {
       pathNot: [
         "^src/modules/$1/infrastructure/",
+        "^src/modules/$1/domain/",
+        "^src/platform/ports/",
         "^src/platform/db/",
         "(?:^|/)node_modules/drizzle-orm/",
         "^drizzle-orm(?:/|$)",
