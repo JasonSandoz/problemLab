@@ -21,7 +21,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d --wait && node scripts/minio-bucket-init.mjs",
-    "db:migrate": "node --experimental-strip-types --env-file=.env.local src/platform/db/migrate-cli.mts"
+    "db:migrate": "node --experimental-strip-types --env-file=.env.local src/platform/db/migrate-cli.mts",
+    "queue:dev": "node --experimental-strip-types scripts/queue-dev.mts"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4",
