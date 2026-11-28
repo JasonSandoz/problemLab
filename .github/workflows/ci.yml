@@ -99,7 +99,8 @@ jobs:
           --health-timeout 5s
           --health-retries 12
       minio:
-        image: minio/minio:RELEASE.2025-10-15T17-29-55Z
+        # Docker Hub no longer serves minio/minio anonymously. Quay is the public registry.
+        image: quay.io/minio/minio:RELEASE.2025-10-15T17-29-55Z
         env:
           MINIO_ROOT_USER: problemlab
           MINIO_ROOT_PASSWORD: problemlab-secret # gitleaks:allow
