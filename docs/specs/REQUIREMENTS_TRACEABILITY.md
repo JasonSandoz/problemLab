@@ -63,7 +63,7 @@ Phase per feature: DISCOVERY §5. "—" means not applicable (e.g., documentatio
 |---|---|---|---|---|
 | Platform foundation (scaffold, CI, env, DB, ports, DS, shell, wrappers) | PG-31 | API-302, API-303, API-304, API-305 | T-11, T-57, T-63, T-65, T-66 | IMP-001–008, IMP-011 |
 | Email provider events (also in F-25 row) | — | API-301 | T-19 | IMP-051 |
-| Security hardening | all | all | T-47, T-55 (plus T-40–T-54 per feature) | IMP-056 |
+| Security hardening | all | all | T-47, T-55 (plus T-40–T-54 per feature) | IMP-002, IMP-056 |
 | Accessibility | all P1 | — | T-63, T-64 | IMP-057 |
 | Performance & capacity | — | — | T-60, T-61, T-62 (LT-01–LT-09) | IMP-058 |
 | Operations, alerts, DR, runbooks RB-01–RB-12 | — | API-304, API-305 | DEPLOYMENT §6 drills | IMP-059 |
