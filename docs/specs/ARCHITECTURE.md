@@ -98,10 +98,11 @@ src/modules/<module>/infrastructure/     ← Drizzle repositories, adapters impl
 src/platform/                            ← cross-cutting: db client, tx, auth context, ports (Storage, Queue, Cache, RateLimit, Email, Realtime, Scanner, Clock, Ids), logging, errors, config
 ```
 
-Rules (enforced by lint `eslint-plugin-boundaries` / dependency-cruiser):
+Rules (enforced by lint `eslint-plugin-boundaries` / dependency-cruiser; T-57; allowlists in file_structure §2–§3, AMD-0029):
 - `domain` imports nothing outside itself (plus shared kernel types).
-- `application` imports its own `domain`, `src/platform` ports, and *other modules' public `index.ts` only*.
-- `infrastructure` implements ports; only `application` composition roots instantiate it.
+- `application` imports its own `domain`, `src/platform` ports (`db`, `ports`, `events`, `errors`, `flags`, `observability`), and *other modules' public `index.ts` only*. It may also import `src/platform/auth`, but **only** `ActorContext` and its types and guards — not session, cookie, or Auth.js config internals (those stay inside `src/platform/auth` and the http/action wrappers).
+- `infrastructure` implements ports; it may import its own module's `domain` types, `src/platform/ports`, `src/platform/db`, and Drizzle. It may not import other modules' internals. Only `application` composition roots instantiate it.
+- `notifications`, `events`, and `audit` may only type-import (`import type`) another domain module's public `index.ts`. They must not value-import other domain modules. Runtime contracts they share live in `src/contracts`.
 - `app/` imports `application` public API and UI components; never `infrastructure` or Drizzle.
 - Client Components never import server-only modules (`import 'server-only'` guards in application and infrastructure).
 
@@ -216,7 +217,7 @@ flowchart TB
 
 ### 7.1 Outbox pattern
 
-- Use cases insert `domain_events(id, type, aggregate, payload, created_at, published_at NULL)` in the same transaction as state changes.
+- Use cases insert `domain_events(id, type, aggregate, payload, created_at, published_at NULL)` in the same transaction as state changes. The platform transaction helper (`src/platform/db`) opens that transaction, commits on return, and rolls back on throw. **Nested calls are rejected** (AMD-0030, ADR-104): if a transaction is already open on the current context, a second call to the helper throws a typed `NestedTransactionError` and does not join the open transaction or create a savepoint. One transaction per use case. A savepoint helper, if ever added, must be a separate, explicitly opt-in API and requires a new amendment.
 - After commit, the request publishes the event ids to the queue (best effort). `outbox-relay` cron (every 1 min) publishes any unpublished rows older than 30 s. Consumers dedupe by event id.
 
 ### 7.2 Topics and consumers
@@ -263,6 +264,7 @@ All consumers and jobs: idempotent, bounded batch sizes, time-boxed below functi
 - Redis keys (namespaced, all with TTL): `presence:*`, `rl:*`, `cache:*`, `apikey:*` (60 s), `flags:*` (30 s), `counter:active_claims:*`.
 - Object storage: buckets `pl-artifacts-{env}` (private; prefixes `raw/`, `clean/`, `quarantine/`), `pl-exports-{env}` (7-day lifecycle).
 - Connection management: pooled Postgres endpoint (PgBouncer transaction mode) for functions; direct connection only for migrations. Max pool per function instance small (e.g., 5); Neon autoscaling compute.
+- Transaction helper: one transaction per call (commit on return, rollback on throw). Nested calls throw `NestedTransactionError` (AMD-0030, ADR-104; T-59). PgBouncer transaction mode is compatible because the helper never holds a transaction across a nested call or a request boundary.
 
 ## 10. Security architecture (summary; SECURITY.md is normative)
 

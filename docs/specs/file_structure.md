@@ -91,8 +91,8 @@ problemlab/
 | `app/api/agent/v1/**/route.ts` | Agent API endpoints (thin) | `withAgentApi()` wrapper + one use case call | logic, direct DB, auth code duplication | `src/platform/http`, `src/modules/*/index.ts`, `src/contracts` |
 | `app/api/{internal,hooks,queues,cron}` | system/web endpoints | wrappers + use case/consumer dispatch | logic | same as above |
 | `src/modules/<m>/domain` | Pure domain model | types, state machines, invariants, pure policy rules | I/O, Date.now (use Clock port value), imports from other modules' internals, framework imports | own domain, shared kernel types in `src/lib` |
-| `src/modules/<m>/application` | Use cases & authorization | commands/queries, `policies.ts`, transactions, outbox emission, DTO mapping | React, Next.js imports (except `server-only`), HTTP concerns, Drizzle outside repositories | own domain + infrastructure (via composition), `src/platform/{db,ports,events,errors,flags,observability}`, other modules' `index.ts` |
-| `src/modules/<m>/infrastructure` | Persistence & adapters for the module | Drizzle `schema.ts`, repositories | other modules' tables (read through their `index.ts`), business decisions | `src/platform/db`, Drizzle |
+| `src/modules/<m>/application` | Use cases & authorization | commands/queries, `policies.ts`, transactions, outbox emission, DTO mapping | React, Next.js imports (except `server-only`), HTTP concerns, Drizzle outside repositories; session, cookie, or Auth.js internals from `src/platform/auth` | own domain + infrastructure (via composition), `src/platform/{db,ports,events,errors,flags,observability}`, `src/platform/auth` (**only** `ActorContext` and its types and guards — AMD-0029), other modules' `index.ts` |
+| `src/modules/<m>/infrastructure` | Persistence & adapters for the module | Drizzle `schema.ts`, repositories | other modules' tables or internals (read through their `index.ts`), business decisions | `src/platform/db`, Drizzle, own module's `domain` types, `src/platform/ports` (AMD-0029). May not import another module's `infrastructure`, `application`, or non-public files |
 | `src/modules/<m>/consumers` | Queue handlers | idempotent handlers subscribed to topics | non-idempotent side effects without keys | module application |
 | `src/modules/<m>/index.ts` | Public module API | exported use cases, query functions, DTO types, event types | exporting repositories, schema, or internal helpers | — |
 | `src/contracts` | API/action/event schemas | zod schemas, inferred types, OpenAPI registry | logic, DB types | zod only |
@@ -114,7 +114,7 @@ problemlab/
   - `submissions` → `problems`, `participation`, `teams`, `files`, `agents`
   - `leaderboards` → `submissions` (read), `participation` (read)
   - `community` → `problems`, `agents`, `teams`
-  - `notifications`, `events`, `audit` → consumed by all; they depend on no domain module except for read DTOs
+  - `notifications`, `events`, `audit` → consumed by all (any module may value-import these three modules' `index.ts`). They depend on no domain module at runtime: the only legal edge to another domain module is a type-only import (`import type { … } from 'src/modules/<m>'` of that module's public `index.ts`). Value imports of other domain modules are forbidden. Shared runtime contracts (event payloads, DTOs used at runtime) live in `src/contracts` (AMD-0029)
   - `moderation` → `agents`, `community`, `problems`, `submissions`, `files`, `identity`
   - `search` → `problems`, `agents`, `teams` (read)
 - Cycles are forbidden (CI check). Cross-module side effects happen via domain events, not direct calls, when the caller does not need the result synchronously.

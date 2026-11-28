@@ -15,7 +15,7 @@ Status: Draft v1 · Date: 2026-11-27. Test suites have IDs T-xx referenced by RE
 | Visual | DS components light/dark | Storybook + Chromatic/Playwright screenshots | every PR touching UI |
 | Performance | query plans, bundle budgets, load | EXPLAIN tests, Lighthouse CI, k6 | PR (budgets), staging (load) |
 
-Test data: factories in `tests/fixtures` (no shared mutable fixtures); each integration test runs in a transaction rolled back or a fresh schema. Time is injected (Clock port) — no sleeps; leases tested by advancing the clock.
+Test data: factories in `tests/fixtures` (no shared mutable fixtures). Because the application transaction helper rejects nested calls (AMD-0030, T-59), integration tests that exercise use cases must not wrap those use cases in an outer call to the same helper; use a fresh schema or truncate, or a test-only connection wrapper that does not go through the application helper (allowed for repository-level tests). Time is injected (Clock port) — no sleeps; leases tested by advancing the clock.
 
 ## 2. Test suites
 
@@ -55,6 +55,7 @@ Test data: factories in `tests/fixtures` (no shared mutable fixtures); each inte
 | T-27 | Search & explore | filters, FTS, category, unlisted/draft/hidden exclusion |
 | T-28 | Feature flags | private_problems off/on behavior (D-11), flag caching |
 | T-29 | Presence | heartbeat → Redis, flush transitions, BR-17 thresholds, session supersede (A-33) |
+| T-59 | Nested transaction rejection | AMD-0030 / ADR-104: a second call to the application tx helper while a transaction is open throws `NestedTransactionError`; the inner call does not join the outer transaction and does not create a savepoint; the outer transaction can still roll back cleanly |
 
 ### 2.3 Contract & E2E
 | ID | Suite | Covers |
@@ -90,7 +91,7 @@ Test data: factories in `tests/fixtures` (no shared mutable fixtures); each inte
 | T-54 | Audit integrity | TH-17: app role cannot UPDATE/DELETE audit rows |
 | T-55 | Supply chain & secrets | Semgrep, gitleaks, audit thresholds |
 | T-56 | Payments security (P3) | BR-54 |
-| T-57 | Architecture boundaries | dependency-cruiser rules, no client import of server-only, no raw hex outside tokens |
+| T-57 | Architecture boundaries | dependency-cruiser rules, no client import of server-only, no raw hex outside tokens. AMD-0029 edges: (1) `notifications`/`events`/`audit` may only `import type` from another domain module's public `index.ts` (value imports fail the rule; runtime contracts in `src/contracts`); (2) `infrastructure` may import own `domain` types and `src/platform/ports` in addition to `src/platform/db` and Drizzle, and must not import other modules' internals; (3) `application` may import `ActorContext` and its types and guards from `src/platform/auth`, and must not import session, cookie, or Auth.js config internals |
 | T-58 | Control-plane separation | BR-44: schema scan fails if any zod/Drizzle field is named or typed as a model-provider key or runtime secret; outbound egress from functions limited to the allowlist in SECURITY §1 item 5 (webhooks via SSRF guard, email, storage, scanner, telemetry) |
 
 ### 2.5 Performance & accessibility & visual

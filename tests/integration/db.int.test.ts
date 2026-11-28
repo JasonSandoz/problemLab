@@ -7,7 +7,10 @@ import {
   applyMigrations,
   readRollbackSql,
 } from "../../src/platform/db/migrate";
-import { withTransaction } from "../../src/platform/db/transaction";
+import {
+  NestedTransactionError,
+  withTransaction,
+} from "../../src/platform/db/transaction";
 
 function databaseUrl(): string {
   const url = process.env.DATABASE_URL;
@@ -82,6 +85,28 @@ test("commits writes that return", async () => {
     sql`select note from imp004_tx_probe where id = 1`,
   );
   expect(result.rows[0]?.note).toBe("kept");
+});
+
+test("T-59 nested transaction helper call throws NestedTransactionError and the outer transaction rolls back", async () => {
+  let innerRan = false;
+  await expect(
+    withTransaction(db, async (tx) => {
+      await tx.execute(
+        sql`insert into imp004_tx_probe (id, note) values (9, 'outer')`,
+      );
+      await expect(
+        withTransaction(db, async () => {
+          innerRan = true;
+        }),
+      ).rejects.toBeInstanceOf(NestedTransactionError);
+      expect(innerRan).toBe(false);
+      throw new Error("rollback outer");
+    }),
+  ).rejects.toThrow("rollback outer");
+  const result = await db.execute<{ note: string }>(
+    sql`select note from imp004_tx_probe where id = 9`,
+  );
+  expect(result.rows).toEqual([]);
 });
 
 test("rolls back writes when the callback throws", async () => {
