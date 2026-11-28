@@ -103,7 +103,7 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Files: `src/platform/adapters/{s3,vercel-queues,resend,upstash}`
   - Depends: IMP-006.b, IMP-006.c
   - Done when: the same adapter contract suite passes against the real services. **Off the critical path**: nothing local needs it.
-- [ ] **IMP-007.a** · M · Design tokens, Tailwind `@theme`, fonts, light/dark theme cookie, contrast script.
+- [x] **IMP-007.a** · M · Design tokens, Tailwind `@theme`, fonts, light/dark theme cookie, contrast script.
   - Specs: UI_DESIGN_SYSTEM §2, §4; A-35; ADR-116; T-66
   - Files: `src/styles/tokens.css`, `src/styles/globals.css`, `scripts/check-contrast.ts`
   - Depends: IMP-001
