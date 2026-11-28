@@ -99,13 +99,16 @@ jobs:
           --health-timeout 5s
           --health-retries 12
       minio:
-        # Docker Hub no longer serves minio/minio anonymously. Quay is the public registry.
-        image: quay.io/minio/minio:RELEASE.2025-10-15T17-29-55Z
+        # Official minio/minio and quay.io/minio/minio require a registry login
+        # (minio/minio#21647). This image builds that same upstream release.
+        # /home/minio/data is writable by the image user; /data is not.
+        image: alpine/minio:RELEASE.2025-10-15T17-29-55Z
         env:
           MINIO_ROOT_USER: problemlab
           MINIO_ROOT_PASSWORD: problemlab-secret # gitleaks:allow
         ports:
           - 9000:9000
+        command: server /home/minio/data --console-address :9001
       mailpit:
         image: axllent/mailpit:v1.34.0
         ports:
