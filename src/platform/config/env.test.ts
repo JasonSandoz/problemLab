@@ -153,6 +153,39 @@ test(".env.example is a valid local environment", () => {
   expect(env.SENTRY_AUTH_TOKEN).toBe("local-sentry-token");
 });
 
+test("T-67 accepts valid ENCRYPTION_KEY and API_KEY_PEPPER values", () => {
+  const active = `active:${Buffer.alloc(32, 1).toString("base64")}`;
+  const older = `older:${Buffer.alloc(32, 2).toString("base64")}`;
+  const env = parseEnv(
+    validLocal({
+      ENCRYPTION_KEY: `${active},${older}`,
+      API_KEY_PEPPER: "v1:pepper-material",
+    }),
+  );
+  expect(env.ENCRYPTION_KEY).toBe(`${active},${older}`);
+  expect(env.API_KEY_PEPPER).toBe("v1:pepper-material");
+  expect(
+    parseEnv(validLocal({ API_KEY_PEPPER: "v12:another-pepper" }))
+      .API_KEY_PEPPER,
+  ).toBe("v12:another-pepper");
+});
+
+test("T-67 rejects malformed ENCRYPTION_KEY and API_KEY_PEPPER values", () => {
+  const shortKey = `k1:${Buffer.alloc(16, 1).toString("base64")}`;
+  expect(() => parseEnv(validLocal({ ENCRYPTION_KEY: shortKey }))).toThrow(
+    /ENCRYPTION_KEY must be kid:base64 32-byte keys/,
+  );
+  expect(() => parseEnv(validLocal({ ENCRYPTION_KEY: "not-a-key" }))).toThrow(
+    /ENCRYPTION_KEY must be kid:base64 32-byte keys/,
+  );
+  expect(() =>
+    parseEnv(validLocal({ API_KEY_PEPPER: "pepper-without-version" })),
+  ).toThrow(/API_KEY_PEPPER must be versioned as v1/);
+  expect(() => parseEnv(validLocal({ API_KEY_PEPPER: "v1:" }))).toThrow(
+    /API_KEY_PEPPER must be versioned as v1/,
+  );
+});
+
 test("requires the Sentry auth token when CI is set", () => {
   expect(() => parseEnv(validLocal({ CI: "true" }))).toThrow(
     /SENTRY_AUTH_TOKEN is required/,
