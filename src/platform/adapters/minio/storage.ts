@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
   CopyObjectCommand,
   CreateMultipartUploadCommand,
   GetObjectCommand,
@@ -16,6 +18,9 @@ import type {
   StoragePort,
 } from "../../ports/storage";
 
+const CHECKSUM_HEADER = "x-amz-checksum-sha256";
+const SIGNED_CHECKSUM = new Set([CHECKSUM_HEADER]);
+
 export type MinioStorageConfig = Pick<
   Env,
   "S3_ENDPOINT" | "S3_REGION" | "S3_ACCESS_KEY_ID" | "S3_SECRET_ACCESS_KEY"
@@ -24,8 +29,8 @@ export type MinioStorageConfig = Pick<
 /**
  * MinIO implementation of StoragePort (ARCHITECTURE §6.5).
  * `S3_ENDPOINT` selects this adapter. CloudFront signing is IMP-006.d.
- * `stat` hashes the stored bytes. The port has no checksum input, so the
- * object does not carry an S3 checksum header.
+ * Presigned uploads sign `x-amz-checksum-sha256`. `stat` still returns the
+ * size and SHA-256 of the stored bytes.
  */
 export function createMinioStorage(env: MinioStorageConfig): StoragePort {
   if (env.S3_ENDPOINT === undefined) {
@@ -50,18 +55,25 @@ export function createMinioStorage(env: MinioStorageConfig): StoragePort {
   }
 
   return {
-    async presignPut({ object, expiresInSeconds }) {
+    async presignPut({ object, expiresInSeconds, sha256 }) {
       const url = await getSignedUrl(
         client,
-        new PutObjectCommand({ Bucket: object.bucket, Key: object.key }),
-        { expiresIn: expiresInSeconds },
+        new PutObjectCommand({
+          Bucket: object.bucket,
+          Key: object.key,
+          ChecksumSHA256: checksumBase64(sha256),
+        }),
+        {
+          expiresIn: expiresInSeconds,
+          unhoistableHeaders: SIGNED_CHECKSUM,
+        },
       );
       return signed(expiresInSeconds, url);
     },
 
-    async presignMultipart({ object, partCount, expiresInSeconds }) {
-      if (!Number.isInteger(partCount) || partCount < 1) {
-        throw new Error("partCount must be a positive integer");
+    async presignMultipart({ object, partSha256, expiresInSeconds }) {
+      if (partSha256.length < 1) {
+        throw new Error("multipart upload needs at least one part");
       }
       const created = await client.send(
         new CreateMultipartUploadCommand({
@@ -74,20 +86,54 @@ export function createMinioStorage(env: MinioStorageConfig): StoragePort {
         throw new Error("multipart upload did not return an id");
       }
       const parts: PresignedRequest[] = [];
-      for (let partNumber = 1; partNumber <= partCount; partNumber += 1) {
+      for (let index = 0; index < partSha256.length; index += 1) {
+        const sha256 = partSha256[index];
+        if (sha256 === undefined) {
+          throw new Error("multipart part checksum is missing");
+        }
         const url = await getSignedUrl(
           client,
           new UploadPartCommand({
             Bucket: object.bucket,
             Key: object.key,
             UploadId: uploadId,
-            PartNumber: partNumber,
+            PartNumber: index + 1,
+            ChecksumSHA256: checksumBase64(sha256),
           }),
-          { expiresIn: expiresInSeconds },
+          {
+            expiresIn: expiresInSeconds,
+            unhoistableHeaders: SIGNED_CHECKSUM,
+          },
         );
         parts.push(signed(expiresInSeconds, url));
       }
       return { uploadId, parts };
+    },
+
+    async completeMultipart({ object, uploadId, parts }) {
+      await client.send(
+        new CompleteMultipartUploadCommand({
+          Bucket: object.bucket,
+          Key: object.key,
+          UploadId: uploadId,
+          MultipartUpload: {
+            Parts: parts.map((part) => ({
+              PartNumber: part.partNumber,
+              ETag: part.etag,
+            })),
+          },
+        }),
+      );
+    },
+
+    async abortMultipart({ object, uploadId }) {
+      await client.send(
+        new AbortMultipartUploadCommand({
+          Bucket: object.bucket,
+          Key: object.key,
+          UploadId: uploadId,
+        }),
+      );
     },
 
     async stat(object) {
@@ -112,15 +158,26 @@ export function createMinioStorage(env: MinioStorageConfig): StoragePort {
       );
     },
 
-    async presignGet({ object, expiresInSeconds }) {
+    async presignGet({ object, expiresInSeconds, disposition = "attachment" }) {
       const url = await getSignedUrl(
         client,
-        new GetObjectCommand({ Bucket: object.bucket, Key: object.key }),
+        new GetObjectCommand({
+          Bucket: object.bucket,
+          Key: object.key,
+          ResponseContentDisposition: disposition,
+        }),
         { expiresIn: expiresInSeconds },
       );
       return signed(expiresInSeconds, url);
     },
   };
+}
+
+function checksumBase64(sha256: Uint8Array): string {
+  if (sha256.byteLength !== 32) {
+    throw new Error("SHA-256 must be 32 bytes");
+  }
+  return Buffer.from(sha256).toString("base64");
 }
 
 function copySource(object: StorageObject): string {
