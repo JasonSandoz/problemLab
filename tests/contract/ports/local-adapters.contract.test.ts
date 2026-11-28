@@ -5,11 +5,11 @@ import { createCronSimulator } from "../../../src/platform/adapters/local-queue/
 import { createLocalQueue } from "../../../src/platform/adapters/local-queue/queue";
 import {
   CryptoError,
-  apiKeyHashEquals,
   decryptSecret,
   encryptSecret,
   hashApiKey,
   readNonce,
+  verifyApiKey,
 } from "../../../src/platform/security/crypto";
 
 const minute = 60_000;
@@ -137,8 +137,9 @@ test("API key hash is SHA-256 of the versioned pepper and the secret", () => {
   expect(Buffer.from(hash.hash).toString("hex")).toBe(
     "744a9101f7182a6ae0d978121ff74e33cac8d2832579c0637c1c37e9bbb6c065",
   );
-  expect(apiKeyHashEquals("v1:pepper", "secret", hash.hash)).toBe(true);
-  expect(apiKeyHashEquals("v1:pepper", "other", hash.hash)).toBe(false);
+  expect(verifyApiKey("v1:pepper", "secret", hash)).toBe(true);
+  expect(verifyApiKey("v1:pepper", "other", hash)).toBe(false);
+  expect(verifyApiKey("v2:pepper", "secret", hash)).toBe(false);
   expect(hashApiKey("v2:pepper", "secret").pepperVersion).toBe("v2");
   expect(() => hashApiKey("pepper", "secret")).toThrow(CryptoError);
 });

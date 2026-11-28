@@ -46,28 +46,29 @@ export function hashApiKey(pepper: string, secret: string): ApiKeyHash {
   return { hash: new Uint8Array(hash), pepperVersion: `v${version}` };
 }
 
-export function apiKeyHashEquals(
+/** Constant-time check of a stored `{ hash, pepperVersion }` against the current pepper. */
+export function verifyApiKey(
   pepper: string,
   secret: string,
-  expected: Uint8Array,
+  stored: ApiKeyHash,
 ): boolean {
-  const { hash } = hashApiKey(pepper, secret);
-  if (hash.length !== expected.length) {
+  const computed = hashApiKey(pepper, secret);
+  if (computed.hash.length !== stored.hash.length) {
     return false;
   }
-  return timingSafeEqual(hash, expected);
+  const hashMatches = timingSafeEqual(computed.hash, stored.hash);
+  return computed.pepperVersion === stored.pepperVersion && hashMatches;
 }
 
 /**
  * AES-256-GCM (SECURITY classification table, ARCHITECTURE §10).
- * The active-key rule is pending amendment AMD-0031: the first
- * `kid:base64` entry encrypts, and the `kid` prefix selects the decrypt key.
  * Ciphertext is `kid:` plus base64(12-byte nonce ‖ ciphertext ‖ 16-byte tag).
  */
 export function encryptSecret(
   encryptionKey: string,
   plaintext: Uint8Array,
 ): string {
+  // active-key rule pending AMD-0031
   const current = parseEncryptionKeys(encryptionKey)[0];
   if (current === undefined) {
     throw new CryptoError("ENCRYPTION_KEY is empty");
