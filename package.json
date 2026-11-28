@@ -13,6 +13,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "check:boundaries": "depcruise --config .dependency-cruiser.cjs --output-type err app",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
@@ -25,6 +26,7 @@
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "dependency-cruiser": "18.9.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
     "eslint-config-prettier": "10.1.9",
