@@ -92,7 +92,7 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Files: `src/platform/adapters/{minio,fake-scanner}`
   - Depends: IMP-006.a
   - Done when: contract tests pass against the MinIO container; the fake scanner flags `EICAR` filenames.
-- [ ] **IMP-006.c** · M · Redis Cache and RateLimiter (sliding window) adapters, and Mailpit email adapter.
+- [x] **IMP-006.c** · M · Redis Cache and RateLimiter (sliding window) adapters, and Mailpit email adapter.
   - Specs: ARCHITECTURE §3, §9 (Redis keys), §13; ADR-105, ADR-112
   - Files: `src/platform/adapters/{upstash,mailpit}` (local Redis via `REDIS_URL`)
   - Depends: IMP-006.a

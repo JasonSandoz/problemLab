@@ -1,4 +1,14 @@
+export type { Cache } from "./cache";
+export { CacheUnavailableError } from "./cache";
 export type { Clock } from "./clock";
+export type { EmailPort, OutboundEmail } from "./email";
+export type {
+  RateLimitConsume,
+  RateLimitDecision,
+  RateLimitScope,
+  RateLimiter,
+} from "./rate-limiter";
+export { RateLimiterUnavailableError } from "./rate-limiter";
 export type { Ids, TypeIdPrefix } from "./ids";
 export { isTypeIdPrefix, typeIdPrefixes } from "./ids";
 export type { QueueMessage, QueuePort, QueueTopic } from "./queue";
