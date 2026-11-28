@@ -16,6 +16,7 @@
     "test": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "test:contract": "vitest run tests/contract",
+    "test:e2e": "playwright test",
     "check:boundaries": "depcruise --config .dependency-cruiser.cjs --output-type err app src reference-agent tests stories scripts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -26,6 +27,8 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1",
     "@types/node": "24.19.4",
     "@types/pg": "8.23.1",
     "@types/react": "19.3.3",
