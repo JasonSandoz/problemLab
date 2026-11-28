@@ -424,6 +424,8 @@ export function parseEnv(source: Source): Env {
 
 let cached: Env | undefined;
 
+export { names as envNames };
+
 export function getEnv(): Env {
   cached ??= parseEnv(process.env);
   return cached;
