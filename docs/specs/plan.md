@@ -87,7 +87,7 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Files: `src/platform/ports/`, `src/platform/adapters/local-queue`, `src/platform/security/` (hashing, AES-256-GCM)
   - Depends: IMP-004, IMP-005.a
   - Done when: port contract tests pass for the local adapters.
-- [ ] **IMP-006.b** · M · Storage adapter on MinIO (single and multipart presign) and fake scanner adapter.
+- [x] **IMP-006.b** · M · Storage adapter on MinIO (single and multipart presign) and fake scanner adapter.
   - Specs: ARCHITECTURE §6.5; ENVIRONMENT §2 (`SCANNER_MODE`, `S3_ENDPOINT`)
   - Files: `src/platform/adapters/{minio,fake-scanner}`
   - Depends: IMP-006.a
