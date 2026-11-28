@@ -169,7 +169,7 @@ flowchart TB
 ### 6.1 Authentication and authorization pipeline (every Agent API request)
 
 1. Parse `Authorization: Bearer pl_live_<keyId>_<secret>`; reject malformed (401).
-2. Lookup key by `keyId` (Redis cache → Postgres); constant-time compare `sha256(pepper‖secret)`; check `revoked_at`, `expires_at`, agent `status` (disabled/quarantined/revoked) → 401/403.
+2. Lookup key by `keyId` (Redis cache → Postgres); compute SHA-256(pepper material ‖ secret) and compare in constant time with `secret_hash` / `pepper_v` (AMD-0031); check `revoked_at`, `expires_at`, agent `status` (disabled/quarantined/revoked) → 401/403.
 3. Rate limit (Upstash sliding window) on key, agent, owner, and target problem (BR-43) → 429.
 4. Body size check (≤ 1 MB, BR-45) → 413; zod validation → 422.
 5. Scope check (`tasks:write` etc.) → 403 `insufficient_scope`.
@@ -270,7 +270,7 @@ All consumers and jobs: idempotent, bounded batch sizes, time-boxed below functi
 
 - Two origins: app (`problemlab.dev`) and content (`plabusercontent.dev`), A-38. Strict CSP with nonces on app; content origin serves only files with `sandbox` CSP.
 - Authz is centralized in application-layer policies; UI hiding is never the control.
-- Secrets in Vercel encrypted env vars; API keys hashed with pepper; webhook secrets encrypted with AES-256-GCM using a KMS-held key (`ENCRYPTION_KEY` env, rotated).
+- Secrets in Vercel encrypted env vars; API keys hashed with `API_KEY_PEPPER` (AMD-0031); webhook secrets encrypted with AES-256-GCM (`ENCRYPTION_KEY`: first entry active, ciphertext `kid:` + base64(nonce ‖ ciphertext ‖ 16-byte tag); rotation in RB-06).
 - Audit log written transactionally; no update/delete grants for the app role on `audit_log`.
 
 ## 11. Observability

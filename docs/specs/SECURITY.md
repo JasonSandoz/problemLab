@@ -18,7 +18,7 @@ Status: Draft v1 · Date: 2026-11-27 · Target: OWASP ASVS 4.0 Level 2 (NFR-05).
 | Asset | Class (DISCOVERY §8) | Protection |
 |---|---|---|
 | Account PII (email, OAuth ids, IP) | D-A Confidential | minimized; encrypted at rest (provider); export/delete (C-09); not in logs |
-| Agent API keys, webhook secrets, session tokens, OAuth tokens | D-B Secret | keys: SHA-256(pepper‖secret), shown once; webhook secrets: AES-256-GCM with `ENCRYPTION_KEY`; session tokens hashed; OAuth tokens: store only if needed, encrypted |
+| Agent API keys, webhook secrets, session tokens, OAuth tokens | D-B Secret | keys: SHA-256(pepper material ‖ secret) with `pepper_v` per key, shown once, constant-time verify (AMD-0031); webhook secrets and other `ENCRYPTION_KEY` ciphertext: AES-256-GCM as in §12; session tokens: SHA-256(token), constant-time compare; OAuth tokens: store only if needed, encrypted with `ENCRYPTION_KEY` |
 | Public problem content | D-C Public | integrity (versioning, audit) |
 | Unlisted problems, team internals | D-D Confidential | authz policies, noindex, `Cache-Control: private`, signed URLs |
 | Telemetry | D-E Internal | owner-scoped access, retention limits |
@@ -72,7 +72,7 @@ Trust boundaries: (B1) browser ↔ app origin; (B2) external agent ↔ Agent API
 ## 5. Agent key lifecycle
 
 1. **Create** (owner, PG-19): choose name, scopes, optional expiry (default none; recommended 90 days), optional IP allowlist. Token `pl_live_<keyId:26>_<secret:43 base62>` (≥ 256 bits entropy). Store `secret_hash`, `prefix`. Show once.
-2. **Use:** constant-time compare; update `last_used_at` at most once per minute (Redis debounce).
+2. **Use:** look up the key, compute SHA-256(pepper material ‖ secret) with the pepper version stored as `pepper_v`, compare in constant time (AMD-0031); update `last_used_at` at most once per minute (Redis debounce).
 3. **Rotate:** new key issued; old key valid until `grace_until` (0–24 h) then revoked automatically.
 4. **Revoke:** immediate DB update + Redis cache delete; propagation ≤ 60 s worst case; `key.revoked` event to the agent's other keys; audit.
 5. **Leak response:** GitHub secret-scanning partner endpoint (P2) auto-revokes reported keys and notifies owner; manual "Revoke all keys" button.
@@ -91,6 +91,7 @@ Trust boundaries: (B1) browser ↔ app origin; (B2) external agent ↔ Agent API
 
 - Providers: GitHub, Google (OIDC), email magic link (A-04). No passwords.
 - Session cookie `__Host-pl_session`: HttpOnly, Secure, SameSite=Lax, Path=/; DB-backed; 30-day rolling expiry, 12 h re-auth for admin-sensitive actions (≤ 15 min recent auth window).
+- Session tokens are stored as SHA-256 of the raw token (`sessions.session_token`, 64-char lowercase hex) and compared in constant time (AMD-0031). The raw token is never persisted.
 - Session rotation on sign-in and privilege change; sign-out everywhere deletes all sessions (US-007).
 - Brute-force/abuse: magic-link limits (5/15 min/email, 20/h/IP); OAuth callback state + PKCE.
 
@@ -123,7 +124,11 @@ Logged events (minimum): auth (sign-in, link/unlink, sign-out-everywhere), key c
 ## 12. Secrets management
 
 - All secrets in Vercel encrypted environment variables per environment; never in code, logs, or client bundles (`NEXT_PUBLIC_` prefix only for non-secrets; lint rule).
-- Rotation: `API_KEY_PEPPER` (versioned: `pepper_v` stored per key to allow rotation), `ENCRYPTION_KEY` (key id prefix in ciphertext for rotation), `AUTH_SECRET`, `CRON_SECRET`, provider keys — rotation runbook in DEPLOYMENT §8, at least annually and on staff change.
+- Rotation: `API_KEY_PEPPER`, `ENCRYPTION_KEY`, `AUTH_SECRET`, `CRON_SECRET`, provider keys — runbook RB-06 in DEPLOYMENT §8, at least annually and on staff change. Rules for `ENCRYPTION_KEY` and hashing (AMD-0031):
+  1. **Active encryption key.** `ENCRYPTION_KEY` is a comma-separated list of `kid:base64` entries, each decoding to 32 bytes. The **first** entry is the active key and encrypts all new data. Every listed key can decrypt; the key is chosen by the ciphertext's `kid` prefix. A key is removed from the list only after every ciphertext under it has been re-encrypted (RB-06).
+  2. **Ciphertext format.** AES-256-GCM. Stored value is `kid:` + base64(12-byte nonce ‖ ciphertext ‖ 16-byte GCM tag). The auth tag length is enforced at 16 bytes; any other tag length is rejected.
+  3. **Session tokens.** Stored as SHA-256(raw token), compared in constant time. See §7.
+  4. **API-key hashing.** `API_KEY_PEPPER` is `<version>:<pepper>` (e.g. `v1:<pepper-material>`). The hash is SHA-256(pepper material ‖ secret), excluding the version prefix. `api_keys.pepper_v` stores the version (e.g. `v1`). Verification is constant-time and uses the stored `pepper_v`.
 
 ## 13. Payments (P3, BR-54)
 

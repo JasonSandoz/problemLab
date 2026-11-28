@@ -38,8 +38,8 @@ CI runs with the **Local** column (`APP_ENV=local`, docker compose service conta
 | `EMAIL_FROM` | all | no | sender address |
 | `RESEND_API_KEY` | P, S, O | yes | email provider (local uses Mailpit SMTP via `SMTP_URL`) |
 | `SMTP_URL` | L | no | Mailpit for local |
-| `API_KEY_PEPPER` | all | yes | pepper for agent key hashing (versioned `v1:…`) |
-| `ENCRYPTION_KEY` | all | yes | AES-256-GCM key(s) for webhook secrets (`kid:base64`, comma-separated for rotation) |
+| `API_KEY_PEPPER` | all | yes | Agent-key pepper, `<version>:<pepper>` (e.g. `v1:<pepper-material>`). Hash = SHA-256(pepper material ‖ secret); version prefix is not hashed; stored on the key as `pepper_v` (AMD-0031) |
+| `ENCRYPTION_KEY` | all | yes | AES-256-GCM key(s), comma-separated `kid:base64` (each key 32 bytes). The **first** entry is active and encrypts all new data; every listed key can decrypt, selected by the ciphertext `kid` (AMD-0031, SECURITY §12). Ciphertext: `kid:` + base64(12-byte nonce ‖ ciphertext ‖ 16-byte GCM tag); tag length must be 16 |
 | `S3_REGION`, `S3_BUCKET_ARTIFACTS`, `S3_BUCKET_EXPORTS` | all | no | storage |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | all | yes | storage credentials (prefer OIDC role federation where available) |
 | `S3_ENDPOINT` | L | no | MinIO endpoint locally |

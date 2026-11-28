@@ -93,6 +93,7 @@ Test data: factories in `tests/fixtures` (no shared mutable fixtures). Because t
 | T-56 | Payments security (P3) | BR-54 |
 | T-57 | Architecture boundaries | dependency-cruiser rules, no client import of server-only, no raw hex outside tokens. AMD-0029 edges: (1) `notifications`/`events`/`audit` may only `import type` from another domain module's public `index.ts` (value imports fail the rule; runtime contracts in `src/contracts`); (2) `infrastructure` may import own `domain` types and `src/platform/ports` in addition to `src/platform/db` and Drizzle, and must not import other modules' internals; (3) `application` may import `ActorContext` and its types and guards from `src/platform/auth`, and must not import session, cookie, or Auth.js config internals |
 | T-58 | Control-plane separation | BR-44: schema scan fails if any zod/Drizzle field is named or typed as a model-provider key or runtime secret; outbound egress from functions limited to the allowlist in SECURITY §1 item 5 (webhooks via SSRF guard, email, storage, scanner, telemetry) |
+| T-67 | Crypto round-trip and rotation | AMD-0031, SECURITY §12: encrypt with the active (first) `ENCRYPTION_KEY` entry; decrypt a value whose `kid` is an older listed key; reject a tag length other than 16; constant-time compare for SHA-256 session tokens and for API-key hashes (`pepper_v` + SHA-256(pepper material ‖ secret)). Also: env parser accepts valid `ENCRYPTION_KEY` / `API_KEY_PEPPER` and rejects malformed values |
 
 ### 2.5 Performance & accessibility & visual
 | ID | Suite | Covers |

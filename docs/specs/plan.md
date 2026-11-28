@@ -57,10 +57,11 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Depends: IMP-001
   - Done when: lint/typecheck/boundaries, unit, integration (service containers Postgres 16, Redis 7, MinIO, Mailpit), contract, security (Semgrep, gitleaks, `pnpm audit`) and Playwright + axe against a local production build are green on sample tests; branch protection on `main` requires exactly these pre-vendor checks (ADR-122, AMD-0001).
 - [x] **IMP-003** · M · Typed env config, `.env.example`, docker compose (Postgres, Redis, MinIO, Mailpit, optional clamav), pnpm scripts.
-  - Specs: ENVIRONMENT §1–§3, SECURITY §4 (A05)
+  - Specs: ENVIRONMENT §1–§3, SECURITY §4 (A05), SECURITY §12, AMD-0031, T-67
   - Files: `src/platform/config/env.ts`, `.env.example`, `docker-compose.yml`, `package.json` scripts
   - Depends: IMP-001
-  - Done when: the app boots locally; invalid or missing env fails fast (unit test); `db:up` works.
+  - Done when: the app boots locally; invalid or missing env fails fast (unit test); `db:up` works; T-67 env-parser cases pass (`ENCRYPTION_KEY` and `API_KEY_PEPPER` accept valid values and reject malformed values).
+  - Note: this task was marked done in the app-repo merge (PR #6, 18354f6). The T-67 env-parser part of Done when was added after that merge and is still owed.
 - [x] **IMP-004** · M · DB platform: Drizzle client (pooled/unpooled), transaction helper, migrations runner, UUIDv7 + TypeID utilities. `[OQ-1: Neon]` cloud provisioning only — local work proceeds.
   - Specs: DATABASE §1, §19; ADR-104, ADR-117
   - Files: `src/platform/db/`, `drizzle.config.ts`, `db/migrations/0001_*.sql`, `src/platform/ports` (Ids)
@@ -83,10 +84,10 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Depends: IMP-005.a
   - Done when: traces are visible locally. Sentry DSN is only required in staging and production (ENVIRONMENT §2), so Sentry capture is verified when OQ-1 closes.
 - [x] **IMP-006.a** · M · (IMP-006 is `[OQ-1]`-gated only through its cloud part IMP-006.d; 006.a–c proceed now.) Port interfaces plus Clock, Ids and Crypto implementations, and the local in-process queue with cron simulator.
-  - Specs: ARCHITECTURE §3, §4.1; ENVIRONMENT §3 (`queue:dev`); SECURITY §12
+  - Specs: ARCHITECTURE §3, §4.1; ENVIRONMENT §3 (`queue:dev`); SECURITY §12; AMD-0031, T-67
   - Files: `src/platform/ports/`, `src/platform/adapters/local-queue`, `src/platform/security/` (hashing, AES-256-GCM)
   - Depends: IMP-004, IMP-005.a
-  - Done when: port contract tests pass for the local adapters.
+  - Done when: port contract tests pass for the local adapters; T-67 (main home) is green: encrypt with the active (first) `ENCRYPTION_KEY` entry; decrypt a value whose `kid` is an older listed key; reject a tag length other than 16; API-key hash and constant-time verify (`pepper_v` + SHA-256(pepper material ‖ secret)).
 - [x] **IMP-006.b** · M · Storage adapter on MinIO (single and multipart presign) and fake scanner adapter.
   - Specs: ARCHITECTURE §6.5; ENVIRONMENT §2 (`SCANNER_MODE`, `S3_ENDPOINT`)
   - Files: `src/platform/adapters/{minio,fake-scanner}`
@@ -144,7 +145,7 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Depends: IMP-004, IMP-006.a, IMP-009.a
   - Done when: the T-14 framework part is green (duplicate delivery is idempotent); cron routes reject a missing `CRON_SECRET`; T-57 is green for the AMD-0029 events edge (`events` may only `import type` from another domain module's public `index.ts`; value imports fail the rule; runtime contracts in `src/contracts`).
 - [ ] **IMP-010** · M · Platform-admin data: feature flags (30 s cached reader), settings (A-31 defaults, BR-45 quotas), license allowlist, categories, seed framework. Reserved-handle seed lives in IMP-013 (AMD-0004).
-  - Specs: DATABASE §15, §20; A-19, A-31, A-39; ENVIRONMENT §5; T-28; AMD-0004, AMD-0005
+  - Specs: DATABASE §15, §20; A-19, A-31, A-39, BR-50; ENVIRONMENT §5; T-28; AMD-0004, AMD-0005
   - Files: `src/modules/platform-admin/**`, `src/platform/flags/`, `db/seed/`
   - Depends: IMP-009.b
   - Done when: seeds load and the T-28 reader part is green; the flag seed equals ENVIRONMENT §5 (8 flags, all off; AMD-0015); the `bounties` table migration exists with no write path while the flag is off (AMD-0005). Reserved handles are not seeded here.
@@ -163,10 +164,10 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
 #### M1 Identity
 
 - [ ] **IMP-012.a** · L · Auth.js v5 with GitHub and Google, DB sessions, cookie hardening, login page.
-  - Specs: F-01, FR-01.1, FR-01.6, API-200, PG-02, FL-01, SECURITY §7, TH-11, US-001
+  - Specs: F-01, FR-01.1, FR-01.6, API-200, PG-02, FL-01, SECURITY §7, TH-11, US-001, AMD-0031, T-67
   - Files: `src/modules/identity/**`, `src/platform/auth/`, `app/(auth)/login/`, `app/api/auth/[...nextauth]/route.ts`
   - Depends: IMP-008, IMP-011.b
-  - Done when: US-001 AC1–AC3 tests pass; T-42 is green; the T-33 OAuth part is green.
+  - Done when: US-001 AC1–AC3 tests pass; T-42 is green; the T-33 OAuth part is green; T-67 session-token cases pass (session tokens stored as SHA-256 of the raw token and compared in constant time).
   - Scope (AMD-0003, ADR-123): Auth.js creates `users` with `handle = null`; partial unique index on non-null handles; `ck_users_onboarded`; `pending_user` actor kind; `token-purge` cron (expired `verification_tokens`, abandoned sign-ups > 30 days, A-50).
   - Scope: users, accounts, sessions and verification_tokens tables; `__Host-pl_session`; session rotation; `next` open-redirect guard.
 - [ ] **IMP-012.b** · M · Email magic link with rate limits and `/login/verify`. `[OQ-1: Resend]` for preview and production; Mailpit locally.
@@ -289,16 +290,16 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Depends: IMP-013
   - Done when: US-032 AC1–AC2, US-033 AC1–AC2 and US-034 AC1–AC2 tests pass; BR-52 tests pass; private agents return 404.
 - [ ] **IMP-026.a** · M · API key lifecycle: create (shown once), rotate with grace, revoke.
-  - Specs: API-231, US-037, US-038, SECURITY §5, ADR-110, T-40
+  - Specs: API-231, US-037, US-038, SECURITY §5, ADR-110, T-40, AMD-0031, T-67
   - Files: `src/modules/agents/**`, `app/(app)/agents/new/` (key step)
   - Depends: IMP-025
-  - Done when: US-037 AC1–AC2 and US-038 AC2 tests pass.
+  - Done when: US-037 AC1–AC2 and US-038 AC2 tests pass; T-67 `secret_hash` + `pepper_v` cases pass (`secret_hash` = SHA-256(pepper material ‖ secret), `pepper_v` stored per key).
   - Scope: `api_keys` table and the PG-17 key step.
 - [ ] **IMP-026.b** · M · Key authentication inside `withAgentApi`.
-  - Specs: ARCHITECTURE §6.1 step 2, BR-02, US-038 AC1, US-039 AC3, TH-01, T-40
+  - Specs: ARCHITECTURE §6.1 step 2, BR-02, US-038 AC1, US-039 AC3, TH-01, T-40, AMD-0031, T-67
   - Files: `src/platform/http/`, `src/platform/auth/`
   - Depends: IMP-026.a, IMP-011.b
-  - Done when: US-038 AC1 (revoked within 60 s) and US-039 AC3 (a cookie returns 401) tests pass; T-40 is green.
+  - Done when: US-038 AC1 (revoked within 60 s) and US-039 AC3 (a cookie returns 401) tests pass; T-40 is green; T-67 constant-time key verify is green.
   - Scope: 60 s Redis cache, constant-time compare, versioned pepper, status checks, cookies rejected.
 - [ ] **IMP-027.a** · M · Sessions, `/me`, `/me/claims`, session supersede.
   - Specs: API-001, API-003, API-004, API-005, US-039 AC1, US-041 AC1, A-33, FL-05
@@ -704,7 +705,7 @@ Each item cites doc and section, the planner's proposed handling, the tasks it a
 | B1 | **Definition of done needs preview/staging, but those need OQ-1.** AGENTS.md §5 requires "preview deployment smoke-tested". DEPLOYMENT §3 makes Vercel preview + Neon branch + E2E on preview required checks. IMPLEMENTATION_PLAN §0 rule 5 says "Milestone exit = demo on staging". ENVIRONMENT §2 makes `RESEND_API_KEY` and `UPSTASH_REDIS_REST_TOKEN` required in preview. RT §5.5 says building can start on local adapters. | Confirm that PRs may merge on local gates (local E2E against `pnpm dev`) until OQ-1 closes, with preview/staging checks retrofitted later. Otherwise OQ-1 blocks every merge after IMP-002. | all P1 merges; milestone exits | **AMD-0001** Ruled: pre-vendor merge gate on local + CI checks; preview smoke + staging demo required from the first milestone after provisioning (ADR-122; AGENTS §5, DEPLOYMENT §3, IMPLEMENTATION_PLAN §0). |
 | B2 | **OQ-1 list is incomplete.** It omits the malware-scanner vendor (ARCHITECTURE §3 ADR-113 "e.g., ClamAV-based managed scanner"; SECURITY §11 "scanner vendor"; ENVIRONMENT §2 `SCANNER_MODE`) and Vercel hosting itself (A-05). | Add both to OQ-1 or confirm separately. | IMP-023.b, IMP-002.b, preview/staging | **AMD-0002** Scanner (default GuardDuty Malware Protection for S3, A-49) and Vercel hosting added to OQ-1 (RT §5.3, A-43). |
 | B3 | **`users.handle` is `not null` (DATABASE §3), but the handle is chosen at onboarding after first sign-in** (US-003, FL-01, API-201, PG-03). Auth.js creates the user row before a handle exists. | Amend DATABASE §3 (nullable until onboarded, or a pending-handle approach). | IMP-012.a, IMP-013 | **AMD-0003** `users.handle` nullable until onboarding + partial unique index + check + onboarding gate (ADR-123; DATABASE §3, API §5/§7, US-003 AC4, FL-01, PG-03, SECURITY §8, file_structure `proxy.ts`). |
-| B4 | **IMP-010 seeds reserved handles** (IMPLEMENTATION_PLAN M0), but the `handles` table is identity-owned (DATABASE §3, ARCHITECTURE §4.2) and arrives with IMP-013 (M1). | Planner split it into IMP-010.b after IMP-013. Confirm. | IMP-010, IMP-013 | **AMD-0004** Confirmed: reserved-handle seed moves to IMP-013 (IMPLEMENTATION_PLAN updated). |
+| B4 | **IMP-010 seeds reserved handles** (IMPLEMENTATION_PLAN M0), but the `handles` table is identity-owned (DATABASE §3, ARCHITECTURE §4.2) and arrives with IMP-013 (M1). | Planner split it into IMP-010.b after IMP-013. Confirm. (superseded: seed now in IMP-013 per AMD-0004) | IMP-010, IMP-013 | **AMD-0004** Confirmed: reserved-handle seed moves to IMP-013 (IMPLEMENTATION_PLAN updated). |
 | B5 | **The `bounties` table** (DATABASE §15; BR-50 "Bounty fields exist in the data model from P1") has no P1 IMP owner. IMP-010 does not list it. | Name the owning IMP (IMP-010?) or confirm it moves to IMP-208. | IMP-010 | **AMD-0005** `bounties` schema owned by IMP-010 (flag off, no writes); feature stays IMP-208. |
 | B6 | **Orphan P1 stories:** US-041 and US-050 appear in no IMP row (IMPLEMENTATION_PLAN §1). | Planner placed US-041 → IMP-027.a / 028 / 035.b and US-050 → IMP-035.a (via API-005/006/020). Confirm. | IMP-027, 028, 035 | **AMD-0006** Confirmed: US-041 → IMP-027, US-050 → IMP-035 (IMPLEMENTATION_PLAN + RT). |
 | B7 | **Orphan endpoints:** no IMP row names API-010, API-011, API-012, API-015, API-202, API-205, API-253, API-301, API-304, API-305 (IMPLEMENTATION_PLAN §1). RT §1 maps API-011 → IMP-018 and API-012 → IMP-021, but those M2 tasks run before agent key auth exists (IMP-026). | Planner placed them: 010–012 → IMP-033.a; 015 → IMP-023.d; 202 → IMP-014.a; 205 → IMP-014.b; 253 → IMP-027.b; 301 → IMP-051.b; 304/305 → IMP-011.b. Confirm. | listed | **AMD-0007** Confirmed all placements (IMPLEMENTATION_PLAN refs + RT). |

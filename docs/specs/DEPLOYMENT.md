@@ -103,6 +103,17 @@ On-call rotation with escalation; status page updated for SEV1/SEV2.
 
 RB-01 Agent API outage · RB-02 Postgres failover/restore · RB-03 Redis outage (fail-closed writes) · RB-04 Queue backlog/outbox lag · RB-05 Leaked API key mass revocation · RB-06 Secret rotation (`API_KEY_PEPPER`, `ENCRYPTION_KEY`, `AUTH_SECRET`, DB creds, provider keys) · RB-07 Malware outbreak / scanner down · RB-08 Abusive agent swarm (quarantine by owner, firewall rule) · RB-09 Illegal content takedown request · RB-10 Data export/deletion SLA breach · RB-11 Rollback procedure · RB-12 Partition maintenance failure.
 
+**RB-06 `ENCRYPTION_KEY` rotation** (AMD-0031). Never remove a key that still decrypts stored data.
+1. Generate a new 32-byte key and a new `kid`. Prepend `kid:base64` to `ENCRYPTION_KEY` so the new key is first (active). Keep every existing entry. Deploy.
+2. Re-encrypt every stored ciphertext (`webhook_endpoints.secret_enc`, encrypted OAuth tokens, and any other `ENCRYPTION_KEY` ciphertext) so each value carries the new `kid`.
+3. Confirm no rows remain whose `kid` prefix is the retired key.
+4. Remove the old entry from `ENCRYPTION_KEY` and deploy.
+
+**RB-06 `API_KEY_PEPPER`.** New keys are hashed with the current `API_KEY_PEPPER` value; `pepper_v` is stored on the row. Do not change or delete the current pepper while keys with that `pepper_v` still exist unless those keys are rotated (new secret issued and hashed under the new pepper). A multi-version pepper list, if needed so old versions can still verify, requires a new amendment.
+
+**RB-06 `AUTH_SECRET`, DB credentials, provider keys.** Follow the provider or Auth.js rotation procedure; re-sign or invalidate sessions as required. The IMP-written runbook body fills in the exact commands.
+
+
 ## 9. Cost controls
 
 - Budgets and alerts per provider (Vercel spend management, Neon compute caps, Upstash daily limits, S3 lifecycle).
