@@ -46,7 +46,7 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
 
 #### M0 Foundation
 
-- [ ] **IMP-001** · M · Repo scaffold: Next.js App Router, TS strict, pnpm, ESLint, Prettier, dependency-cruiser boundaries, directory skeleton.
+- [x] **IMP-001** · M · Repo scaffold: Next.js App Router, TS strict, pnpm, ESLint, Prettier, dependency-cruiser boundaries, directory skeleton.
   - Specs: file_structure §1–§3, T-57, ADR-101, ENVIRONMENT §1
   - Files: `package.json`, `tsconfig.json`, `.dependency-cruiser.cjs`, `app/`, `src/{modules,contracts,platform,components,styles,lib}/` (README stubs), `db/`, `tests/`, `stories/`, `scripts/`, `reference-agent/`, root `AGENTS.md` copy, `docs/specs/`
   - Depends: —
@@ -56,12 +56,12 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Files: `.github/workflows/`
   - Depends: IMP-001
   - Done when: lint/typecheck/boundaries, unit, integration (service containers Postgres 16, Redis 7, MinIO, Mailpit), contract, security (Semgrep, gitleaks, `pnpm audit`) and Playwright + axe against a local production build are green on sample tests; branch protection on `main` requires exactly these pre-vendor checks (ADR-122, AMD-0001).
-- [ ] **IMP-003** · M · Typed env config, `.env.example`, docker compose (Postgres, Redis, MinIO, Mailpit, optional clamav), pnpm scripts.
+- [x] **IMP-003** · M · Typed env config, `.env.example`, docker compose (Postgres, Redis, MinIO, Mailpit, optional clamav), pnpm scripts.
   - Specs: ENVIRONMENT §1–§3, SECURITY §4 (A05)
   - Files: `src/platform/config/env.ts`, `.env.example`, `docker-compose.yml`, `package.json` scripts
   - Depends: IMP-001
   - Done when: the app boots locally; invalid or missing env fails fast (unit test); `db:up` works.
-- [ ] **IMP-004** · M · DB platform: Drizzle client (pooled/unpooled), transaction helper, migrations runner, UUIDv7 + TypeID utilities. `[OQ-1: Neon]` cloud provisioning only — local work proceeds.
+- [x] **IMP-004** · M · DB platform: Drizzle client (pooled/unpooled), transaction helper, migrations runner, UUIDv7 + TypeID utilities. `[OQ-1: Neon]` cloud provisioning only — local work proceeds.
   - Specs: DATABASE §1, §19; ADR-104, ADR-117
   - Files: `src/platform/db/`, `drizzle.config.ts`, `db/migrations/0001_*.sql`, `src/platform/ports` (Ids)
   - Depends: IMP-003
@@ -72,7 +72,7 @@ Order follows IMPLEMENTATION_PLAN. **↻ Reordered** marks a real dependency the
   - Files: `.github/workflows/`, `vercel.ts`
   - Depends: IMP-002.a, IMP-004
   - Done when: every PR gets a preview deployment with migrations and seed applied. Until then PRs merge on the pre-vendor gate (local + CI checks; AGENTS.md §5, ADR-122). Landing this task is the DEPLOYMENT §3 gate switch.
-- [ ] **IMP-005.a** · M · Logger with redaction, request id, AppError catalog, error envelope.
+- [x] **IMP-005.a** · M · Logger with redaction, request id, AppError catalog, error envelope.
   - Specs: ARCHITECTURE §11, API_SPECIFICATION §1 (errors), §7; ENVIRONMENT §2 (Secret list)
   - Files: `src/platform/observability/`, `src/platform/errors/`
   - Depends: IMP-003
