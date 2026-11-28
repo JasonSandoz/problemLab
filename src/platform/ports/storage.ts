@@ -19,17 +19,37 @@ export interface StoredObjectStat {
   sha256: Uint8Array;
 }
 
+export interface CompletedPart {
+  partNumber: number;
+  etag: string;
+}
+
 export interface StoragePort {
+  /** Signs `x-amz-checksum-sha256` with the client's declared SHA-256. */
   presignPut(input: {
     object: StorageObject;
     expiresInSeconds: number;
+    sha256: Uint8Array;
   }): Promise<PresignedRequest>;
 
+  /** One presigned part URL per declared SHA-256, in part-number order. */
   presignMultipart(input: {
     object: StorageObject;
-    partCount: number;
     expiresInSeconds: number;
+    partSha256: readonly Uint8Array[];
   }): Promise<{ uploadId: string; parts: PresignedRequest[] }>;
+
+  /** Finalize a multipart upload after the client calls complete (ARCHITECTURE §6.5). */
+  completeMultipart(input: {
+    object: StorageObject;
+    uploadId: string;
+    parts: readonly CompletedPart[];
+  }): Promise<void>;
+
+  abortMultipart(input: {
+    object: StorageObject;
+    uploadId: string;
+  }): Promise<void>;
 
   /** Size and SHA-256 used when a client calls complete (ARCHITECTURE §6.5). */
   stat(object: StorageObject): Promise<StoredObjectStat>;
@@ -37,8 +57,13 @@ export interface StoragePort {
   /** Copy `raw/` to `clean/` or `quarantine/` (ARCHITECTURE §6.5, §9). */
   copy(input: { from: StorageObject; to: StorageObject }): Promise<void>;
 
+  /**
+   * `disposition` defaults to `attachment` and is sent as
+   * `ResponseContentDisposition` (ARCHITECTURE §6.5).
+   */
   presignGet(input: {
     object: StorageObject;
     expiresInSeconds: number;
+    disposition?: string;
   }): Promise<PresignedRequest>;
 }

@@ -77,6 +77,12 @@ jobs:
       REDIS_URL: redis://127.0.0.1:6379
       MINIO_HEALTH_URL: http://127.0.0.1:9000/minio/health/live
       MAILPIT_INFO_URL: http://127.0.0.1:8025/api/v1/info
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: problemlab
+      S3_SECRET_ACCESS_KEY: problemlab-secret # gitleaks:allow
+      S3_BUCKET_ARTIFACTS: problemlab-artifacts
+      SCANNER_MODE: fake
     services:
       postgres:
         image: postgres:16.16
