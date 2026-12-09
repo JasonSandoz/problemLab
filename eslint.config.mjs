@@ -16,6 +16,7 @@ const eslintConfig = defineConfig([
     "node_modules/**",
     "pnpm-lock.yaml",
     "coverage/**",
+    "storybook-static/**",
   ]),
   {
     files: ["**/*.{ts,tsx,js,mjs,cjs}"],
