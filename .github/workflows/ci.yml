@@ -225,22 +225,33 @@ jobs:
         run: cp .env.example .env.local
       - name: Build
         run: pnpm build
+      - name: Build Storybook
+        run: pnpm storybook:build
       - name: Playwright and axe against the production server
         run: |
           set -euo pipefail
           pnpm start &
           server_pid=$!
+          python3 -m http.server 6006 --directory storybook-static >/tmp/storybook-static.log 2>&1 &
+          story_pid=$!
           cleanup() {
-            kill "$server_pid" >/dev/null 2>&1 || true
+            kill "$server_pid" "$story_pid" >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
           ready=0
+          story_ready=0
           for _ in $(seq 1 60); do
             if curl -sf http://127.0.0.1:3000 >/dev/null; then
               ready=1
+            fi
+            if curl -sf http://127.0.0.1:6006/index.json >/dev/null; then
+              story_ready=1
+            fi
+            if [ "$ready" -eq 1 ] && [ "$story_ready" -eq 1 ]; then
               break
             fi
             sleep 1
           done
           test "$ready" -eq 1
+          test "$story_ready" -eq 1
           pnpm test:e2e

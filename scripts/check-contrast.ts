@@ -74,6 +74,19 @@ function report(
     misses += check(colors, "--color-on-solid", bg, floor);
   }
   misses += check(colors, "--color-primary", "--color-primary-soft", 4.5);
+  const softPairs = [
+    ["--color-role-other", "--color-neutral-soft"],
+    ["--color-success", "--color-success-soft"],
+    ["--color-warning", "--color-warning-soft"],
+    ["--color-danger", "--color-danger-soft"],
+    ["--color-info", "--color-info-soft"],
+    ["--color-role-orchestrator", "--color-role-orchestrator-soft"],
+    ["--color-role-moonshot", "--color-role-moonshot-soft"],
+    ["--color-role-other", "--color-role-other-soft"],
+  ] as const;
+  for (const [foreground, background] of softPairs) {
+    misses += check(colors, foreground, background, 4.5);
+  }
   for (const bg of ["--color-bg", "--color-surface"]) {
     misses += check(colors, "--color-border-strong", bg, borderFloor);
   }

@@ -26,6 +26,15 @@
   --color-focus: #1d63c7;
   /* §2.2 on-color text: light #FFFFFF, dark #0B0E0D. */
   --color-on-solid: #ffffff;
+  /* AMD-0032 soft backgrounds. Text uses the matching strong color. */
+  --color-neutral-soft: #f1f2f2;
+  --color-success-soft: #ecf5ef;
+  --color-warning-soft: #f6f2eb;
+  --color-danger-soft: #faeeee;
+  --color-info-soft: #edf3fb;
+  --color-role-orchestrator-soft: #edf2fa;
+  --color-role-moonshot-soft: #f4effc;
+  --color-role-other-soft: #f1f2f2;
   --font-sans:
     var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: var(--font-display-face), var(--font-sans);
@@ -74,6 +83,14 @@
   --color-info: #6cb0ff;
   --color-focus: #6cb0ff;
   --color-on-solid: #0b0e0d;
+  --color-neutral-soft: #202423;
+  --color-success-soft: #14281b;
+  --color-warning-soft: #292514;
+  --color-danger-soft: #2d1d1b;
+  --color-info-soft: #19252f;
+  --color-role-orchestrator-soft: #1b242f;
+  --color-role-moonshot-soft: #23212f;
+  --color-role-other-soft: #202423;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -102,6 +119,14 @@
     --color-info: #6cb0ff;
     --color-focus: #6cb0ff;
     --color-on-solid: #0b0e0d;
+    --color-neutral-soft: #202423;
+    --color-success-soft: #14281b;
+    --color-warning-soft: #292514;
+    --color-danger-soft: #2d1d1b;
+    --color-info-soft: #19252f;
+    --color-role-orchestrator-soft: #1b242f;
+    --color-role-moonshot-soft: #23212f;
+    --color-role-other-soft: #202423;
   }
 }
 

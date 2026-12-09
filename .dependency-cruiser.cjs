@@ -229,7 +229,7 @@ const forbidden = [
     name: "components-ui-allowlist",
     severity: "error",
     comment:
-      "file_structure §2: ui primitives may import src/styles, Radix, lucide, and React",
+      "file_structure §2 allows src/styles, Radix, and lucide. UI_DESIGN_SYSTEM §10 also requires class-variance-authority and tailwind-merge, and that document outranks file_structure.",
     from: { path: "^src/components/ui/" },
     to: {
       pathNot: [
@@ -239,6 +239,10 @@ const forbidden = [
         "^@radix-ui/",
         "(?:^|/)node_modules/lucide-react/",
         "^lucide-react(?:/|$)",
+        "(?:^|/)node_modules/class-variance-authority/",
+        "^class-variance-authority(?:/|$)",
+        "(?:^|/)node_modules/tailwind-merge/",
+        "^tailwind-merge(?:/|$)",
         ...FRAMEWORK,
       ],
     },
