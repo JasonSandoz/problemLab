@@ -53,6 +53,23 @@ for (const theme of ["light", "dark"] as const) {
       if (story.id.includes("iconbutton") || story.id.includes("tooltip")) {
         await page.locator("[role=tooltip]").waitFor();
       }
+      if (story.id === "ui-button--states") {
+        const canvas = page.locator("#primitive-canvas");
+        for (const label of ["Publish", "Save draft"]) {
+          const idle = canvas
+            .locator("button:not([aria-busy])")
+            .filter({ hasText: label })
+            .first();
+          const loading = canvas
+            .locator("button[aria-busy='true']")
+            .filter({ hasText: label });
+          const idleBox = await idle.boundingBox();
+          const loadingBox = await loading.boundingBox();
+          expect(idleBox).not.toBeNull();
+          expect(loadingBox).not.toBeNull();
+          expect(loadingBox?.width).toBe(idleBox?.width);
+        }
+      }
       await expect(page.locator("#primitive-canvas")).toHaveScreenshot(
         `${story.id}-${theme}.png`,
       );

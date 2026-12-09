@@ -1,5 +1,3 @@
-"use client";
-
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn, focusRing } from "./cn";
@@ -20,7 +18,8 @@ const button = cva(
         secondary:
           "border border-border bg-surface text-text hover:bg-surface-subtle",
         ghost: "bg-transparent text-text hover:bg-surface-subtle",
-        danger: "bg-danger text-on-solid hover:shadow-1",
+        // TODO AMD-0033 danger-hover
+        danger: "bg-danger text-on-solid",
         link: "bg-transparent text-link underline underline-offset-2",
       },
       size: {
@@ -55,6 +54,7 @@ export function Button({
   children,
   disabled,
   type = "button",
+  "aria-label": ariaLabel,
   ...props
 }: ButtonProps) {
   return (
@@ -63,15 +63,28 @@ export function Button({
       className={cn(
         button({ variant, size }),
         iconOnly && `${square[size ?? "md"]} px-0`,
+        "relative",
         className,
       )}
       data-state={disabled ? "disabled" : undefined}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
+      aria-label={
+        ariaLabel ??
+        (loading && typeof children === "string" ? children : undefined)
+      }
       {...props}
     >
-      {loading ? <Spinner /> : null}
-      {children}
+      <span
+        className={cn("inline-flex items-center gap-2", loading && "invisible")}
+      >
+        {children}
+      </span>
+      {loading ? (
+        <span className="absolute inset-0 flex items-center justify-center">
+          <Spinner />
+        </span>
+      ) : null}
     </button>
   );
 }

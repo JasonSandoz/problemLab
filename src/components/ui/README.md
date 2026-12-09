@@ -2,4 +2,4 @@
 
 Design-system primitives (§7.1). They may import `src/styles`, Radix, lucide, `class-variance-authority`, and `tailwind-merge`.
 
-Not built here, because §7.1 does not define the values: `Badge/Visibility`, the agent badge's "by @owner" text, and identicon avatars.
+`Badge/Visibility` waits on AMD-0033. `Badge/Agent` is the word Agent. The "by @owner" attribution is the AgentName domain component in IMP-007.d.
